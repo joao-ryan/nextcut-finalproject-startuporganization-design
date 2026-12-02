@@ -1,0 +1,6 @@
+{
+  "name": "NextCut",
+  "description": "Agendamento inteligente de barbearias e produtos de beleza para web e aplicativo Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
