@@ -123,6 +123,7 @@ export default function ServiceDetailsView({
                   alt={activeBanner.imageAlt}
                   fill
                   priority
+                  sizes="(max-width: 1024px) 100vw, 58vw"
                   referrerPolicy="no-referrer"
                   className="object-cover"
                 />

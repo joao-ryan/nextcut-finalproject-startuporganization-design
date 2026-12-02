@@ -439,3 +439,215 @@ const styles = StyleSheet.create({
   ctaText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });
 ```
+
+## Telas de Autenticação com Clerk (`@clerk/clerk-expo`)
+
+```bash
+npx expo install @clerk/clerk-expo expo-secure-store
+```
+
+```tsx
+// mobile/src/screens/AuthFlowScreen.tsx
+import React, { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSignIn, useSignUp } from '@clerk/clerk-expo';
+
+export function AuthFlowScreen({ onSuccess }: { onSuccess: () => void }) {
+  const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
+  const { signUp, setActive: setSignUpActive, isLoaded: signUpLoaded } = useSignUp();
+
+  const [mode, setMode] = useState<'login' | 'register' | 'otp'>('login');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleLogin = async () => {
+    if (!signInLoaded) return;
+    setError(null);
+    try {
+      const res = await signIn.create({ identifier: email.trim(), password });
+      if (res.status === 'complete' && res.createdSessionId) {
+        await setSignInActive({ session: res.createdSessionId });
+        onSuccess();
+      }
+    } catch {
+      setError('Email ou senha incorretos.');
+    }
+  };
+
+  const handleRegister = async () => {
+    if (!signUpLoaded) return;
+    setError(null);
+    try {
+      const [firstName, ...rest] = fullName.trim().split(' ');
+      await signUp.create({
+        emailAddress: email.trim(),
+        password,
+        firstName,
+        lastName: rest.join(' ') || undefined,
+      });
+      await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+      setMode('otp');
+    } catch {
+      setError('Não foi possível criar sua conta.');
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!signUpLoaded) return;
+    setError(null);
+    try {
+      const res = await signUp.attemptEmailAddressVerification({ code: otpCode });
+      if (res.status === 'complete' && res.createdSessionId) {
+        await setSignUpActive({ session: res.createdSessionId });
+        onSuccess();
+      }
+    } catch {
+      setError('Código inválido. Tente novamente.');
+    }
+  };
+
+  return (
+    <ScrollView style={authStyles.root} contentContainerStyle={authStyles.content}>
+      {mode === 'login' && (
+        <>
+          <Image
+            source={require('../../public/assets/aistudio/login_barber_hero.png')}
+            style={authStyles.hero}
+            resizeMode="cover"
+          />
+          <View style={authStyles.sheet}>
+            <Text style={authStyles.title}>Bem-Vindo de Volta</Text>
+            <Text style={authStyles.subtitle}>
+              Por favor, Logue usando seus dados para ter acesso aos nossos serviços
+            </Text>
+            {error && <Text style={authStyles.error}>{error}</Text>}
+            <TextInput
+              style={authStyles.input}
+              placeholder="Joesamanta@gmail.com"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <TextInput
+              style={authStyles.input}
+              placeholder="Senha"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+            />
+            <Pressable onPress={handleLogin} style={authStyles.btnWrap}>
+              <LinearGradient colors={['#2D8AF8', '#1B47A8']} style={authStyles.btn}>
+                <Text style={authStyles.btnText}>Login</Text>
+              </LinearGradient>
+            </Pressable>
+            <Pressable onPress={() => setMode('register')}>
+              <Text style={authStyles.linkText}>Não possui uma conta? Registre-se</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+
+      {mode === 'register' && (
+        <View style={authStyles.sheetFlat}>
+          <Text style={authStyles.title}>Registre-se aqui</Text>
+          <Text style={authStyles.subtitle}>
+            Se registre com seus dados para ter sua conta criada no aplicativo.
+          </Text>
+          {error && <Text style={authStyles.error}>{error}</Text>}
+          <TextInput style={authStyles.input} placeholder="João Ryan" value={fullName} onChangeText={setFullName} />
+          <TextInput style={authStyles.input} placeholder="Joesamanta@gmail.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+          <TextInput style={authStyles.input} placeholder="+55 99999-9999" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <TextInput style={authStyles.input} placeholder="Crie uma senha" value={password} onChangeText={setPassword} secureTextEntry />
+          <Pressable onPress={handleRegister} style={authStyles.btnWrap}>
+            <LinearGradient colors={['#2D8AF8', '#1B47A8']} style={authStyles.btn}>
+              <Text style={authStyles.btnText}>Registrar</Text>
+            </LinearGradient>
+          </Pressable>
+          <Pressable onPress={() => setMode('login')}>
+            <Text style={authStyles.linkText}>Já possui uma Conta? Entrar</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {mode === 'otp' && (
+        <View style={authStyles.sheetFlat}>
+          <Text style={authStyles.title}>Autenticação</Text>
+          <Text style={authStyles.subtitle}>
+            Use o código de autenticação que enviaremos para seu email
+          </Text>
+          {error && <Text style={authStyles.error}>{error}</Text>}
+          <TextInput
+            style={authStyles.otpInput}
+            placeholder="000000"
+            value={otpCode}
+            onChangeText={setOtpCode}
+            keyboardType="number-pad"
+            maxLength={6}
+          />
+          <Pressable onPress={handleVerifyOtp} style={authStyles.btnWrap}>
+            <LinearGradient colors={['#2D8AF8', '#1B47A8']} style={authStyles.btn}>
+              <Text style={authStyles.btnText}>Enviar</Text>
+            </LinearGradient>
+          </Pressable>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const authStyles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  content: { flexGrow: 1 },
+  hero: { width: '100%', height: 240, backgroundColor: '#296FC9' },
+  sheet: {
+    flex: 1,
+    marginTop: -24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: '#FFFFFF',
+    padding: 24,
+    gap: 14,
+  },
+  sheetFlat: { flex: 1, padding: 24, paddingTop: 48, gap: 14 },
+  title: { fontSize: 24, fontWeight: '700', color: '#232B6B' },
+  subtitle: { fontSize: 13, color: '#7D8597', lineHeight: 19 },
+  input: {
+    height: 48,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    fontSize: 14,
+  },
+  otpInput: {
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#232B6B',
+    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 8,
+  },
+  btnWrap: { borderRadius: 10, overflow: 'hidden', marginTop: 8 },
+  btn: { height: 48, alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  linkText: { textAlign: 'center', fontSize: 13, color: '#1E5AF2', fontWeight: '600', marginTop: 8 },
+  error: { color: '#B91C1C', fontSize: 12, fontWeight: '500' },
+});
+```
+```

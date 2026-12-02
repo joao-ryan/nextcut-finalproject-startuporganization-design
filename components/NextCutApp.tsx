@@ -6,6 +6,7 @@ import { MotionConfig } from 'motion/react';
 import {
   CalendarCheck,
   Home,
+  LogOut,
   Map,
   MapPin,
   MessageSquare,
@@ -14,6 +15,7 @@ import {
   Send,
   User,
 } from 'lucide-react';
+import { AuthScreenMode, AuthSessionProfile } from '@/lib/auth';
 import {
   AppTab,
   AppointmentItem,
@@ -24,6 +26,7 @@ import {
   toggleAppointmentReminder,
   updateAppointmentStatus,
 } from '@/lib/booking';
+import AuthView, { AuthHandlers } from '@/components/AuthView';
 import HomeBookingView from '@/components/HomeBookingView';
 import ServiceDetailsView from '@/components/ServiceDetailsView';
 import AppointmentsView from '@/components/AppointmentsView';
@@ -32,7 +35,12 @@ import PWAInstallButton from '@/components/PWAInstallButton';
 
 interface NextCutAppProps {
   initialShowOnboarding?: boolean;
+  isAuthenticated: boolean;
+  initialAuthMode?: AuthScreenMode;
   initialTab?: AppTab;
+  userProfile: AuthSessionProfile;
+  authHandlers: AuthHandlers;
+  onSignOut: () => Promise<void>;
 }
 
 interface ChatMessage {
@@ -42,9 +50,21 @@ interface ChatMessage {
   time: string;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'NC';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function NextCutApp({
   initialShowOnboarding = false,
+  isAuthenticated,
+  initialAuthMode = 'login',
   initialTab = 'home',
+  userProfile,
+  authHandlers,
+  onSignOut,
 }: NextCutAppProps) {
   const [showOnboarding, setShowOnboarding] = useState(initialShowOnboarding);
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
@@ -55,11 +75,12 @@ export default function NextCutApp({
     {
       id: 'm-1',
       sender: 'shop',
-      text: 'Olá João Ryan! Seu horário de 23 de Outubro às 10:00 está confirmado com André Walker.',
+      text: `Olá ${userProfile.firstName || 'João Ryan'}! Seu horário de 23 de Outubro às 10:00 está confirmado com André Walker.`,
       time: '09:15',
     },
   ]);
   const [chatDraft, setChatDraft] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
 
   if (showOnboarding) {
     return (
@@ -70,6 +91,18 @@ export default function NextCutApp({
           setActiveTab('home');
         }}
       />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AuthView
+          initialMode={initialAuthMode}
+          handlers={authHandlers}
+          onReplayOnboarding={() => setShowOnboarding(true)}
+        />
+      </MotionConfig>
     );
   }
 
@@ -102,6 +135,16 @@ export default function NextCutApp({
     setChatDraft('');
   };
 
+  const handleSignOutClick = async () => {
+    setSigningOut(true);
+    try {
+      await onSignOut();
+      setActiveTab('home');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const desktopNavItems: readonly {
     id: AppTab;
     label: string;
@@ -113,6 +156,8 @@ export default function NextCutApp({
     { id: 'messages', label: 'Mensagens', icon: MessageSquare },
     { id: 'account', label: 'Conta', icon: User },
   ];
+
+  const displayName = userProfile.fullName || userProfile.firstName || 'João Ryan';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -188,6 +233,15 @@ export default function NextCutApp({
               <span>Maracanaú, CE</span>
             </div>
             <PWAInstallButton variant="light" compact />
+            <button
+              type="button"
+              onClick={handleSignOutClick}
+              disabled={signingOut}
+              className="w-full h-10 rounded-xl border border-[#E5E7EB] text-xs font-semibold text-[#4B5563] hover:text-[#DC2626] hover:border-[#FECACA] hover:bg-[#FEF2F2] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{signingOut ? 'Saindo...' : 'Sair da conta'}</span>
+            </button>
           </div>
         </aside>
 
@@ -196,6 +250,7 @@ export default function NextCutApp({
           <div className="max-w-6xl mx-auto">
             {activeTab === 'home' && (
               <HomeBookingView
+                userName={displayName}
                 appointments={appointments}
                 onToggleReminder={handleToggleReminder}
                 onOpenDetails={() => setActiveTab('details')}
@@ -296,15 +351,20 @@ export default function NextCutApp({
                 aria-label="Conta do usuário"
                 className="px-4 sm:px-5 lg:px-0 pt-6 pb-24 lg:pb-10"
               >
-                <div className="rounded-[22px] bg-white border border-[#E5E7EB] p-6 max-w-xl space-y-5">
+                <div className="rounded-[22px] bg-white border border-[#E5E7EB] p-6 max-w-2xl space-y-5">
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-full bg-[#EEF4FF] text-[#1E5AF2] flex items-center justify-center font-display text-lg font-bold">
-                      JR
+                      {getInitials(displayName)}
                     </div>
-                    <div>
-                      <h1 className="font-display text-lg font-bold text-[#111827]">
-                        João Ryan
+                    <div className="min-w-0">
+                      <h1 className="font-display text-lg font-bold text-[#111827] truncate">
+                        {displayName}
                       </h1>
+                      {userProfile.email && (
+                        <p className="text-xs text-[#4B5563] truncate">
+                          {userProfile.email}
+                        </p>
+                      )}
                       <p className="text-xs text-[#6B7280]">
                         Maracanaú, CE · Cliente NextCut
                       </p>
@@ -322,6 +382,16 @@ export default function NextCutApp({
                     </button>
 
                     <PWAInstallButton variant="light" />
+
+                    <button
+                      type="button"
+                      onClick={handleSignOutClick}
+                      disabled={signingOut}
+                      className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-sm font-semibold text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>{signingOut ? 'Saindo...' : 'Sair da conta'}</span>
+                    </button>
                   </div>
                 </div>
               </section>

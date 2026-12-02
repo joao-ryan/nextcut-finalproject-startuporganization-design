@@ -23,6 +23,7 @@ import {
 } from '@/lib/booking';
 
 interface HomeBookingViewProps {
+  userName?: string;
   appointments: readonly AppointmentItem[];
   onToggleReminder: (id: string) => void;
   onOpenDetails: () => void;
@@ -41,6 +42,7 @@ const CATEGORIES: readonly {
 ];
 
 export default function HomeBookingView({
+  userName = 'João Ryan',
   appointments,
   onToggleReminder,
   onOpenDetails,
@@ -82,7 +84,7 @@ export default function HomeBookingView({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-[21px] sm:text-[25px] font-bold tracking-[-0.01em] text-white">
-              Olá, João Ryan
+              Olá, {userName}
             </h1>
             <div className="mt-1 flex items-center gap-1.5 text-[13px] text-white/90">
               <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
