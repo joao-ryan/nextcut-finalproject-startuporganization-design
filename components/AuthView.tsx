@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import {
   ArrowLeft,
   Check,
   ChevronDown,
-  Delete,
   Eye,
   EyeOff,
   KeyRound,
@@ -17,12 +16,8 @@ import {
 } from 'lucide-react';
 import {
   AuthScreenMode,
-  OtpPurpose,
   RegisterFormInput,
-  applyOtpKeypadInput,
-  extractDigits,
   formatPhoneDisplay,
-  isValidEmail,
   isValidPhone,
   validateLoginForm,
   validateRegisterForm,
@@ -35,26 +30,8 @@ export interface AuthHandlers {
   serverError: string | null;
   statusMessage: string | null;
   clearMessages: () => void;
-  submitLogin: (email: string, password: string) => Promise<{
-    ok: boolean;
-    nextMode?: AuthScreenMode;
-    otpPurpose?: OtpPurpose;
-  }>;
-  submitRegister: (input: RegisterFormInput) => Promise<{
-    ok: boolean;
-    nextMode?: AuthScreenMode;
-    otpPurpose?: OtpPurpose;
-  }>;
-  submitOtp: (
-    code: string,
-    purpose: OtpPurpose
-  ) => Promise<{
-    ok: boolean;
-    nextMode?: AuthScreenMode;
-  }>;
-  resendOtp: (purpose: OtpPurpose, email: string) => Promise<boolean>;
-  requestPasswordReset: (email: string) => Promise<boolean>;
-  submitNewPassword: (password: string) => Promise<boolean>;
+  submitLogin: (email: string, password: string) => Promise<boolean>;
+  submitRegister: (input: RegisterFormInput) => Promise<boolean>;
 }
 
 interface AuthViewProps {
@@ -63,25 +40,12 @@ interface AuthViewProps {
   onReplayOnboarding: () => void;
 }
 
-const KEYPAD_KEYS: readonly { digit: string; letters: string }[] = [
-  { digit: '1', letters: '' },
-  { digit: '2', letters: 'ABC' },
-  { digit: '3', letters: 'DEF' },
-  { digit: '4', letters: 'GHI' },
-  { digit: '5', letters: 'JKL' },
-  { digit: '6', letters: 'MNO' },
-  { digit: '7', letters: 'PQRS' },
-  { digit: '8', letters: 'TUV' },
-  { digit: '9', letters: 'WXYZ' },
-];
-
 export default function AuthView({
   initialMode = 'login',
   handlers,
   onReplayOnboarding,
 }: AuthViewProps) {
   const [mode, setMode] = useState<AuthScreenMode>(initialMode);
-  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('signup');
 
   // Login state
   const [loginEmail, setLoginEmail] = useState('');
@@ -109,37 +73,10 @@ export default function AuthView({
     confirmPassword?: string;
   }>({});
 
-  // OTP state
-  const [otpCode, setOtpCode] = useState('');
-  const [otpEmailContext, setOtpEmailContext] = useState('');
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const otpInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Forgot password state
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetEmailError, setResetEmailError] = useState<string | null>(null);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [newPasswordError, setNewPasswordError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(
-      () => setResendCooldown((prev) => Math.max(0, prev - 1)),
-      1000
-    );
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown]);
-
   const switchMode = (nextMode: AuthScreenMode) => {
     handlers.clearMessages();
     setLoginErrors({});
     setRegErrors({});
-    setOtpError(null);
-    setResetEmailError(null);
-    setNewPasswordError(null);
     setMode(nextMode);
   };
 
@@ -150,13 +87,7 @@ export default function AuthView({
     setLoginErrors(validation.errors);
     if (!validation.valid) return;
 
-    const result = await handlers.submitLogin(loginEmail.trim(), loginPassword);
-    if (result.ok && result.nextMode === 'verify-otp') {
-      setOtpPurpose(result.otpPurpose ?? 'signin-mfa');
-      setOtpEmailContext(loginEmail.trim());
-      setOtpCode('');
-      setMode('verify-otp');
-    }
+    await handlers.submitLogin(loginEmail.trim(), loginPassword);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -174,69 +105,7 @@ export default function AuthView({
     setRegErrors(validation.errors);
     if (!validation.valid) return;
 
-    const result = await handlers.submitRegister(payload);
-    if (result.ok && result.nextMode === 'verify-otp') {
-      setOtpPurpose(result.otpPurpose ?? 'signup');
-      setOtpEmailContext(payload.email);
-      setOtpCode('');
-      setResendCooldown(30);
-      setMode('verify-otp');
-    }
-  };
-
-  const handleOtpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    handlers.clearMessages();
-    if (otpCode.length < 6) {
-      setOtpError('Digite os 6 dígitos do código enviado para seu email.');
-      return;
-    }
-    setOtpError(null);
-    const result = await handlers.submitOtp(otpCode, otpPurpose);
-    if (result.ok && result.nextMode === 'reset-new-password') {
-      setMode('reset-new-password');
-    }
-  };
-
-  const handleResendOtp = async () => {
-    if (resendCooldown > 0 || handlers.isSubmitting) return;
-    const ok = await handlers.resendOtp(otpPurpose, otpEmailContext);
-    if (ok) {
-      setResendCooldown(30);
-    }
-  };
-
-  const handleForgotSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    handlers.clearMessages();
-    if (!isValidEmail(resetEmail)) {
-      setResetEmailError('Informe um email válido cadastrado.');
-      return;
-    }
-    setResetEmailError(null);
-    const ok = await handlers.requestPasswordReset(resetEmail.trim());
-    if (ok) {
-      setOtpPurpose('reset-password');
-      setOtpEmailContext(resetEmail.trim());
-      setOtpCode('');
-      setResendCooldown(30);
-      setMode('verify-otp');
-    }
-  };
-
-  const handleNewPasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    handlers.clearMessages();
-    if (newPassword.length < 8) {
-      setNewPasswordError('A nova senha deve ter pelo menos 8 caracteres.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setNewPasswordError('As senhas não coincidem.');
-      return;
-    }
-    setNewPasswordError(null);
-    await handlers.submitNewPassword(newPassword);
+    await handlers.submitRegister(payload);
   };
 
   const phoneValid = isValidPhone(phone);
@@ -244,29 +113,46 @@ export default function AuthView({
   const renderDesktopLeftRail = () => (
     <aside
       aria-label="Apresentação NextCut"
-      className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between p-10 xl:p-12 text-white relative overflow-hidden"
-      style={{
-        background:
-          'radial-gradient(circle at 30% 25%, #1E3A9A 0%, #10165C 52%, #080B2E 100%)',
-      }}
+      className="hidden lg:flex lg:col-span-1 min-h-[100dvh] flex-col justify-between p-10 xl:p-14 text-white relative overflow-hidden"
     >
+      {/* Background cinematic photograph covering the full left half */}
+      <Image
+        src="/assets/aistudio/iniciologin_6a8d4a97.jpg"
+        alt="Corte de cabelo e barbearia profissional NextCut"
+        fill
+        priority
+        sizes="50vw"
+        referrerPolicy="no-referrer"
+        className="object-cover object-center scale-[1.02]"
+      />
+
+      {/* Cinematic dark gradient overlay for optimal contrast and warmth */}
+      <div
+        className="absolute inset-0 z-[1]"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(8, 12, 32, 0.76) 0%, rgba(8, 12, 32, 0.44) 38%, rgba(8, 12, 32, 0.90) 100%)',
+        }}
+      />
+
       <div className="relative z-10 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden">
+          <div className="w-12 h-12 flex items-center justify-center shrink-0">
             <Image
-              src="/pwa-192x192.png"
+              src="/assets/aistudio/logonextcut_3d470926.png"
               alt="NextCut"
-              width={36}
-              height={36}
+              width={48}
+              height={48}
+              priority
               referrerPolicy="no-referrer"
-              className="w-9 h-9 object-contain"
+              className="w-12 h-12 object-contain drop-shadow-md"
             />
           </div>
           <div>
-            <span className="font-display text-xl font-bold tracking-tight">
-              Next<span className="text-[#4AA3FF]">Cut</span>
+            <span className="font-display text-2xl font-bold tracking-tight text-white block leading-none">
+              Next<span className="text-[#3B95FF]">Cut</span>
             </span>
-            <p className="text-[11px] text-[#B8C4E0]">
+            <p className="text-xs text-white/80 font-medium tracking-wide mt-1">
               Agendamento Inteligente
             </p>
           </div>
@@ -275,57 +161,47 @@ export default function AuthView({
         <button
           type="button"
           onClick={onReplayOnboarding}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white/90 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-black/35 hover:bg-black/55 border border-white/20 text-xs font-medium text-white transition-colors cursor-pointer backdrop-blur-xs"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Ver introdução</span>
         </button>
       </div>
 
-      <div className="relative z-10 my-auto py-8 space-y-6">
-        <div className="rounded-[24px] overflow-hidden border border-white/15 shadow-[0_24px_48px_rgba(4,7,32,0.45)] bg-[#296FC9] max-w-[380px]">
-          <Image
-            src="/assets/aistudio/login_barber_hero.png"
-            alt="Barbeiro especialista NextCut"
-            width={544}
-            height={432}
-            priority
-            referrerPolicy="no-referrer"
-            className="w-full aspect-[272/216] object-cover object-center"
-          />
+      <div className="relative z-10 my-auto py-10 max-w-lg space-y-6">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20 text-xs font-semibold text-white/95 backdrop-blur-xs">
+          <span className="w-2 h-2 rounded-full bg-[#3B95FF] animate-pulse" />
+          <span>Experiência Premium de Barbearia</span>
         </div>
 
-        <div className="max-w-md">
-          <h2 className="font-display text-[28px] xl:text-[32px] font-bold leading-[1.15] tracking-tight text-white text-balance">
-            Sua barbearia favorita a um toque de distância.
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#CBD5E1]">
-            Acesse sua conta para gerenciar horários, escolher especialistas e
-            acompanhar atendimentos em tempo real na web ou no aplicativo
-            Android.
-          </p>
-        </div>
+        <h2 className="font-display text-[34px] xl:text-[42px] font-bold leading-[1.12] tracking-tight text-white text-balance drop-shadow-sm">
+          Sua barbearia favorita a um toque de distância.
+        </h2>
+
+        <p className="text-[15px] leading-relaxed text-white/90 max-w-md drop-shadow-xs">
+          Acesse sua conta para agendar com os melhores profissionais, escolher serviços exclusivos e acompanhar atendimentos em tempo real.
+        </p>
 
         <div className="grid grid-cols-2 gap-3 max-w-md pt-2">
-          <div className="rounded-xl bg-white/8 border border-white/10 px-4 py-3">
-            <p className="font-display text-lg font-bold text-white tabular-nums">
-              4.8 / 5.0
+          <div className="rounded-2xl bg-black/40 border border-white/15 px-4 py-3.5 backdrop-blur-sm">
+            <p className="font-display text-2xl font-bold text-white tabular-nums">
+              4.9 ★
             </p>
-            <p className="text-xs text-[#CBD5E1]">Avaliação dos clientes</p>
+            <p className="text-xs text-white/80 mt-0.5">Avaliação dos clientes</p>
           </div>
-          <div className="rounded-xl bg-white/8 border border-white/10 px-4 py-3">
-            <p className="font-display text-lg font-bold text-white">
-              Web &amp; Android
+          <div className="rounded-2xl bg-black/40 border border-white/15 px-4 py-3.5 backdrop-blur-sm">
+            <p className="font-display text-2xl font-bold text-[#3B95FF]">
+              100%
             </p>
-            <p className="text-xs text-[#CBD5E1]">Autenticação segura Clerk</p>
+            <p className="text-xs text-white/80 mt-0.5">Pontualidade &amp; Estilo</p>
           </div>
         </div>
       </div>
 
-      <div className="relative z-10 pt-5 border-t border-white/12 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-          <ShieldCheck className="w-4 h-4 text-[#4AA3FF]" aria-hidden="true" />
-          <span>Sessão protegida com verificação em email</span>
+      <div className="relative z-10 pt-5 border-t border-white/15 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-xs text-white/85">
+          <ShieldCheck className="w-4 h-4 text-[#3B95FF]" aria-hidden="true" />
+          <span>Acesso direto, protegido e sem complicações</span>
         </div>
         <PWAInstallButton variant="dark" compact />
       </div>
@@ -354,30 +230,49 @@ export default function AuthView({
   );
 
   return (
-    <main className="min-h-[100dvh] w-full bg-white lg:bg-[#F5F7FA] lg:grid lg:grid-cols-12">
+    <main className="min-h-[100dvh] w-full bg-white lg:bg-[#F5F7FA] lg:grid lg:grid-cols-2">
       {renderDesktopLeftRail()}
 
       <section
         aria-label="Autenticação NextCut"
-        className="lg:col-span-7 xl:col-span-7 min-h-[100dvh] flex flex-col justify-between lg:justify-center lg:items-center lg:px-10 lg:py-8 bg-white lg:bg-[#F5F7FA]"
+        className="lg:col-span-1 min-h-[100dvh] flex flex-col justify-between lg:justify-center lg:items-center lg:px-12 lg:py-10 bg-white lg:bg-[#F5F7FA]"
       >
         {/* LOGIN MODE */}
         {mode === 'login' && (
-          <div className="w-full lg:max-w-[440px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] lg:overflow-hidden flex flex-col min-h-[100dvh] lg:min-h-0">
-            {/* Mobile Hero Banner matching prototype 1:1 */}
-            <div className="relative lg:hidden h-[250px] sm:h-[280px] w-full bg-[#296FC9] overflow-hidden shrink-0">
+          <div className="w-full lg:max-w-[460px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] lg:overflow-hidden flex flex-col min-h-[100dvh] lg:min-h-0">
+            <div className="relative lg:hidden h-[240px] sm:h-[270px] w-full bg-[#080C20] overflow-hidden shrink-0">
               <Image
-                src="/assets/aistudio/login_barber_hero.png"
-                alt="Barbeiro sorridente NextCut"
+                src="/assets/aistudio/iniciologin_6a8d4a97.jpg"
+                alt="Barbearia NextCut"
                 fill
                 priority
-                sizes="(max-width: 1024px) 100vw, 440px"
+                sizes="100vw"
                 referrerPolicy="no-referrer"
-                className="object-cover object-top"
+                className="object-cover object-center"
               />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(8,12,32,0.65) 0%, rgba(8,12,32,0.25) 45%, rgba(8,12,32,0.85) 100%)',
+                }}
+              />
+              <div className="absolute top-4 left-4 z-10 flex items-center gap-2.5">
+                <Image
+                  src="/assets/aistudio/logonextcut_3d470926.png"
+                  alt="NextCut"
+                  width={36}
+                  height={36}
+                  priority
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 object-contain drop-shadow-md"
+                />
+                <span className="font-display text-lg font-bold text-white drop-shadow-sm">
+                  Next<span className="text-[#3B95FF]">Cut</span>
+                </span>
+              </div>
             </div>
 
-            {/* White Rounded Bottom Sheet */}
             <div className="relative z-10 flex-1 bg-white rounded-t-[28px] -mt-7 lg:mt-0 lg:rounded-none px-6 pt-7 pb-8 lg:p-8 flex flex-col">
               <div>
                 <h1 className="font-display text-[25px] font-bold tracking-[-0.015em] text-[#232B6B]">
@@ -482,10 +377,7 @@ export default function AuthView({
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => {
-                        setResetEmail(loginEmail);
-                        switchMode('forgot-password');
-                      }}
+                      onClick={() => switchMode('forgot-password')}
                       className="text-[12.5px] font-semibold text-[#1E5AF2] hover:underline cursor-pointer"
                     >
                       Forgot password?
@@ -533,8 +425,23 @@ export default function AuthView({
 
         {/* REGISTER MODE */}
         {mode === 'register' && (
-          <div className="w-full lg:max-w-[440px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] px-6 pt-8 pb-8 lg:p-8 flex flex-col justify-between min-h-[100dvh] lg:min-h-0">
+          <div className="w-full lg:max-w-[460px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] px-6 pt-7 pb-8 lg:p-8 flex flex-col justify-between min-h-[100dvh] lg:min-h-0">
             <div>
+              <div className="lg:hidden flex items-center gap-2.5 mb-5">
+                <Image
+                  src="/assets/aistudio/logonextcut_3d470926.png"
+                  alt="NextCut"
+                  width={34}
+                  height={34}
+                  priority
+                  referrerPolicy="no-referrer"
+                  className="w-8.5 h-8.5 object-contain"
+                />
+                <span className="font-display text-lg font-bold text-[#10165C]">
+                  Next<span className="text-[#1E5AF2]">Cut</span>
+                </span>
+              </div>
+
               <h1 className="font-display text-[25px] font-bold tracking-[-0.015em] text-[#232B6B]">
                 Registre-se aqui
               </h1>
@@ -809,188 +716,7 @@ export default function AuthView({
           </div>
         )}
 
-        {/* OTP AUTHENTICATION MODE */}
-        {mode === 'verify-otp' && (
-          <div className="w-full lg:max-w-[440px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] flex flex-col justify-between min-h-[100dvh] lg:min-h-0 overflow-hidden">
-            <div className="px-6 pt-6 pb-8 lg:p-8 flex-1 flex flex-col justify-center">
-              <button
-                type="button"
-                onClick={() =>
-                  switchMode(otpPurpose === 'signup' ? 'register' : 'login')
-                }
-                aria-label="Voltar"
-                className="w-10 h-10 -ml-2 mb-4 rounded-xl flex items-center justify-center text-[#232B6B] hover:bg-[#F3F4F6] cursor-pointer"
-              >
-                <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-              </button>
-
-              <h1 className="font-display text-[25px] font-bold tracking-[-0.015em] text-[#232B6B]">
-                Autenticação
-              </h1>
-              <p className="mt-1.5 text-[13px] leading-[1.45] text-[#7D8597]">
-                Use o código de autenticação que enviaremos para seu email
-                {otpEmailContext ? ` (${otpEmailContext})` : ''}.
-              </p>
-
-              {renderFeedbackBanners()}
-              {otpError && (
-                <div
-                  role="alert"
-                  className="mt-3 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#B91C1C]"
-                >
-                  {otpError}
-                </div>
-              )}
-
-              <form onSubmit={handleOtpSubmit} className="mt-5">
-                {/* Interactive 6-digit OTP Boxes backed by accessible input */}
-                <div
-                  onClick={() => otpInputRef.current?.focus()}
-                  className="relative grid grid-cols-6 gap-2 sm:gap-2.5 max-w-[340px] mx-auto cursor-text"
-                >
-                  <input
-                    ref={otpInputRef}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    aria-label="Código de autenticação de 6 dígitos"
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) => {
-                      setOtpError(null);
-                      setOtpCode(extractDigits(e.target.value).slice(0, 6));
-                    }}
-                    className="sr-only"
-                  />
-                  {Array.from({ length: 6 }).map((_, idx) => {
-                    const digit = otpCode[idx] ?? '';
-                    const isActive =
-                      idx === Math.min(otpCode.length, 5) &&
-                      otpCode.length < 6;
-                    return (
-                      <div
-                        key={idx}
-                        aria-hidden="true"
-                        className={`h-13 sm:h-14 rounded-[12px] border flex items-center justify-center font-display text-lg font-bold tabular-nums transition-all ${
-                          isActive
-                            ? 'border-[1.5px] border-[#232B6B] bg-[#F8FAFF] text-[#232B6B] shadow-[0_0_0_3px_rgba(35,43,107,0.08)]'
-                            : digit
-                              ? 'border-[#CBD5E1] bg-white text-[#111827]'
-                              : 'border-[#E2E8F0] bg-white text-[#9CA3AF]'
-                        }`}
-                      >
-                        {digit || (isActive ? '|' : '')}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Desktop hint input fallback for fast typing */}
-                <div className="mt-4 hidden lg:block">
-                  <label htmlFor="desktop-otp-input" className="sr-only">
-                    Digite o código de 6 dígitos
-                  </label>
-                  <input
-                    id="desktop-otp-input"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) => {
-                      setOtpError(null);
-                      setOtpCode(extractDigits(e.target.value).slice(0, 6));
-                    }}
-                    placeholder="Digite ou cole o código de 6 dígitos"
-                    className="w-full h-10 rounded-[10px] border border-[#E2E8F0] px-3 text-center text-sm tracking-widest text-[#111827] placeholder:tracking-normal placeholder:text-xs placeholder:text-[#9CA3AF] outline-none focus:border-[#1E5AF2]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={handlers.isSubmitting}
-                  className="mt-6 w-full h-12 rounded-[10px] font-display font-semibold text-[15px] text-white shadow-[0_6px_18px_rgba(27,71,168,0.28)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, #2D8AF8 0%, #1B47A8 100%)',
-                  }}
-                >
-                  {handlers.isSubmitting ? 'Verificando...' : 'Enviar'}
-                </button>
-              </form>
-
-              <div className="mt-5 text-center">
-                <button
-                  type="button"
-                  onClick={handleResendOtp}
-                  disabled={resendCooldown > 0 || handlers.isSubmitting}
-                  className="text-[13px] font-semibold text-[#1E5AF2] hover:underline disabled:text-[#9CA3AF] disabled:no-underline cursor-pointer tabular-nums"
-                >
-                  {resendCooldown > 0
-                    ? `Reenviar código em ${resendCooldown}s`
-                    : 'Não recebeu o código?'}
-                </button>
-              </div>
-            </div>
-
-            {/* Functional Charcoal Numeric Keypad on Mobile matching prototype */}
-            <div
-              aria-label="Teclado numérico de verificação"
-              className="lg:hidden bg-[#2C2D30] px-2 pt-2.5 pb-6 grid grid-cols-3 gap-1.5 select-none"
-            >
-              {KEYPAD_KEYS.map((item) => (
-                <button
-                  key={item.digit}
-                  type="button"
-                  onClick={() => {
-                    setOtpError(null);
-                    setOtpCode((prev) =>
-                      applyOtpKeypadInput(prev, item.digit, 6)
-                    );
-                  }}
-                  className="h-12 rounded-[6px] bg-[#52545A] hover:bg-[#61646B] active:bg-[#72757E] text-white flex flex-col items-center justify-center leading-none transition-colors cursor-pointer"
-                >
-                  <span className="text-[19px] font-medium tabular-nums">
-                    {item.digit}
-                  </span>
-                  {item.letters && (
-                    <span className="text-[9px] font-semibold tracking-[0.14em] text-white/80 mt-0.5">
-                      {item.letters}
-                    </span>
-                  )}
-                </button>
-              ))}
-
-              <div aria-hidden="true" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setOtpError(null);
-                  setOtpCode((prev) => applyOtpKeypadInput(prev, '0', 6));
-                }}
-                className="h-12 rounded-[6px] bg-[#52545A] hover:bg-[#61646B] active:bg-[#72757E] text-white flex items-center justify-center text-[19px] font-medium tabular-nums transition-colors cursor-pointer"
-              >
-                0
-              </button>
-
-              <button
-                type="button"
-                aria-label="Apagar último dígito"
-                onClick={() => {
-                  setOtpError(null);
-                  setOtpCode((prev) =>
-                    applyOtpKeypadInput(prev, 'backspace', 6)
-                  );
-                }}
-                className="h-12 rounded-[6px] bg-transparent hover:bg-white/10 active:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Delete className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* FORGOT PASSWORD MODE */}
+        {/* FORGOT PASSWORD HELP MODE (NO EMAIL CODE REQUIRED) */}
         {mode === 'forgot-password' && (
           <div className="w-full lg:max-w-[440px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] px-6 pt-8 pb-8 lg:p-8 min-h-[100dvh] lg:min-h-0">
             <button
@@ -1003,153 +729,35 @@ export default function AuthView({
             </button>
 
             <h1 className="font-display text-[25px] font-bold tracking-[-0.015em] text-[#232B6B]">
-              Recuperar Senha
+              Recuperar Acesso
             </h1>
-            <p className="mt-1.5 text-[13px] leading-[1.45] text-[#7D8597]">
-              Informe seu email cadastrado para enviarmos um código de
-              redefinição de senha.
+            <p className="mt-2 text-[13px] leading-[1.55] text-[#7D8597]">
+              Desativamos a verificação por código no email. Se esqueceu sua
+              senha, você pode criar um novo cadastro ou falar diretamente com a
+              recepção da Barbearia NextCut para atualizar seu acesso.
             </p>
 
-            {renderFeedbackBanners()}
-
-            <form onSubmit={handleForgotSubmit} noValidate className="mt-6 space-y-4">
-              <div>
-                <label
-                  htmlFor="forgot-email"
-                  className="block text-[13px] font-medium text-[#1F2937] mb-1.5"
-                >
-                  Email
-                </label>
-                <div className="h-12 rounded-[10px] border border-[#E2E8F0] px-3.5 flex items-center gap-3 focus-within:border-[#1E5AF2] focus-within:ring-2 focus-within:ring-[#1E5AF2]/15">
-                  <Mail
-                    className="w-[18px] h-[18px] text-[#2478E6] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="forgot-email"
-                    type="email"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="Joesamanta@gmail.com"
-                    className="w-full bg-transparent text-sm text-[#111827] placeholder:text-[#9CA3AF] outline-none"
-                  />
-                </div>
-                {resetEmailError && (
-                  <p className="mt-1 text-xs text-[#DC2626]">
-                    {resetEmailError}
-                  </p>
-                )}
-              </div>
-
+            <div className="mt-6 space-y-3">
               <button
-                type="submit"
-                disabled={handlers.isSubmitting}
-                className="w-full h-12 rounded-[10px] font-display font-semibold text-[15px] text-white shadow-[0_6px_18px_rgba(27,71,168,0.28)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+                type="button"
+                onClick={() => switchMode('register')}
+                className="w-full h-12 rounded-[10px] font-display font-semibold text-[15px] text-white shadow-[0_6px_18px_rgba(27,71,168,0.28)] hover:brightness-110 transition-all cursor-pointer"
                 style={{
                   background:
                     'linear-gradient(180deg, #2D8AF8 0%, #1B47A8 100%)',
                 }}
               >
-                {handlers.isSubmitting ? 'Enviando...' : 'Enviar código'}
+                Criar nova conta
               </button>
-            </form>
-          </div>
-        )}
-
-        {/* RESET NEW PASSWORD MODE */}
-        {mode === 'reset-new-password' && (
-          <div className="w-full lg:max-w-[440px] lg:rounded-[26px] lg:bg-white lg:border lg:border-[#E5E7EB] lg:shadow-[0_14px_40px_rgba(15,23,42,0.06)] px-6 pt-8 pb-8 lg:p-8 min-h-[100dvh] lg:min-h-0">
-            <h1 className="font-display text-[25px] font-bold tracking-[-0.015em] text-[#232B6B]">
-              Nova Senha
-            </h1>
-            <p className="mt-1.5 text-[13px] leading-[1.45] text-[#7D8597]">
-              Código verificado. Defina uma nova senha segura para acessar sua
-              conta NextCut.
-            </p>
-
-            {renderFeedbackBanners()}
-
-            <form
-              onSubmit={handleNewPasswordSubmit}
-              noValidate
-              className="mt-6 space-y-4"
-            >
-              <div>
-                <label
-                  htmlFor="new-password"
-                  className="block text-[13px] font-medium text-[#1F2937] mb-1.5"
-                >
-                  Nova senha
-                </label>
-                <div className="h-12 rounded-[10px] border border-[#E2E8F0] px-3.5 flex items-center gap-3 focus-within:border-[#1E5AF2]">
-                  <KeyRound
-                    className="w-[18px] h-[18px] text-[#2478E6] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="new-password"
-                    type={showNewPassword ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-transparent text-sm text-[#111827] outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((p) => !p)}
-                    aria-label={
-                      showNewPassword ? 'Ocultar senha' : 'Mostrar senha'
-                    }
-                    className="p-1 text-[#9CA3AF] hover:text-[#4B5563] cursor-pointer"
-                  >
-                    {showNewPassword ? (
-                      <Eye className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="w-4 h-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="confirm-new-password"
-                  className="block text-[13px] font-medium text-[#1F2937] mb-1.5"
-                >
-                  Confirmar nova senha
-                </label>
-                <div className="h-12 rounded-[10px] border border-[#E2E8F0] px-3.5 flex items-center gap-3 focus-within:border-[#1E5AF2]">
-                  <KeyRound
-                    className="w-[18px] h-[18px] text-[#2478E6] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="confirm-new-password"
-                    type={showNewPassword ? 'text' : 'password'}
-                    value={confirmNewPassword}
-                    onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-transparent text-sm text-[#111827] outline-none"
-                  />
-                </div>
-              </div>
-
-              {newPasswordError && (
-                <p className="text-xs text-[#DC2626]">{newPasswordError}</p>
-              )}
 
               <button
-                type="submit"
-                disabled={handlers.isSubmitting}
-                className="w-full h-12 rounded-[10px] font-display font-semibold text-[15px] text-white shadow-[0_6px_18px_rgba(27,71,168,0.28)] hover:brightness-110 transition-all cursor-pointer disabled:opacity-60"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #2D8AF8 0%, #1B47A8 100%)',
-                }}
+                type="button"
+                onClick={() => switchMode('login')}
+                className="w-full h-12 rounded-[10px] border border-[#E2E8F0] font-display font-semibold text-[14px] text-[#232B6B] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
               >
-                {handlers.isSubmitting ? 'Salvando...' : 'Salvar nova senha'}
+                Voltar para o Login
               </button>
-            </form>
+            </div>
           </div>
         )}
       </section>

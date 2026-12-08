@@ -7,15 +7,21 @@ import {
   RegisterFormInput,
   splitFullName,
 } from '@/lib/auth';
+import { ProfileUpdateInput } from '@/lib/profile';
 import { AppTab } from '@/lib/booking';
+import { CheckoutStep } from '@/lib/checkout';
 import NextCutApp from '@/components/NextCutApp';
 import { AuthHandlers } from '@/components/AuthView';
+import type { WorkspaceMode } from '@/types/domain';
 
 interface PreviewAuthAdapterProps {
   initialShowOnboarding?: boolean;
   initialAutostart?: boolean;
   initialAuthMode?: AuthScreenMode;
   initialTab?: AppTab;
+  initialCheckoutStep?: CheckoutStep;
+  initialWorkspaceMode?: WorkspaceMode;
+  googleMapsApiKey?: string;
 }
 
 export default function PreviewAuthAdapter({
@@ -23,14 +29,23 @@ export default function PreviewAuthAdapter({
   initialAutostart = false,
   initialAuthMode = 'login',
   initialTab = 'home',
+  initialCheckoutStep = 'book',
+  initialWorkspaceMode = 'client',
+  googleMapsApiKey = '',
 }: PreviewAuthAdapterProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [pendingProfile, setPendingProfile] = useState<AuthSessionProfile>({
     authenticated: initialAutostart,
-    firstName: 'João Ryan',
-    fullName: 'João Ryan',
-    email: 'Joesamanta@gmail.com',
+    firstName: 'Novo Cliente',
+    fullName: 'Novo Cliente',
+    email: 'cliente@nextcut.app',
+    location: 'Sua Cidade, UF',
+    phone: '',
+    preferredStyle: '',
+    memberLevel: 'silver',
+    points: 0,
+    notificationsEnabled: true,
   });
   const [authenticated, setAuthenticated] = useState(initialAutostart);
 
@@ -45,79 +60,68 @@ export default function PreviewAuthAdapter({
     },
 
     submitLogin: async (email) => {
-      const localPart = email.split('@')[0] || 'João Ryan';
+      const localPart = email.split('@')[0] || 'Cliente';
       const displayName =
-        localPart.toLowerCase().includes('joe') ||
-        localPart.toLowerCase().includes('joao')
-          ? 'João Ryan'
-          : localPart.charAt(0).toUpperCase() + localPart.slice(1);
-      setPendingProfile({
+        localPart.charAt(0).toUpperCase() + localPart.slice(1);
+      setPendingProfile((prev) => ({
+        ...prev,
         authenticated: true,
         firstName: displayName,
         fullName: displayName,
         email,
-      });
+      }));
       setAuthenticated(true);
-      return { ok: true };
+      return true;
     },
 
     submitRegister: async (input: RegisterFormInput) => {
       const { firstName } = splitFullName(input.fullName);
-      setPendingProfile({
-        authenticated: false,
+      setPendingProfile((prev) => ({
+        ...prev,
+        authenticated: true,
         firstName: firstName || input.fullName,
         fullName: input.fullName,
         email: input.email,
-      });
-      setStatusMessage(
-        'Digite os 6 dígitos enviados para seu email para confirmar a conta.'
-      );
-      return {
-        ok: true,
-        nextMode: 'verify-otp',
-        otpPurpose: 'signup',
-      };
-    },
-
-    submitOtp: async (_code, purpose) => {
-      if (purpose === 'reset-password') {
-        setStatusMessage('Código confirmado! Defina sua nova senha.');
-        return { ok: true, nextMode: 'reset-new-password' };
-      }
-      setPendingProfile((prev) => ({
-        ...prev,
-        authenticated: true,
-      }));
-      setAuthenticated(true);
-      return { ok: true };
-    },
-
-    resendOtp: async (_purpose, email) => {
-      setStatusMessage(
-        `Novo código reenviado para ${email || 'seu email'}.`
-      );
-      return true;
-    },
-
-    requestPasswordReset: async (email) => {
-      setPendingProfile((prev) => ({
-        ...prev,
-        email,
-      }));
-      setStatusMessage(
-        `Enviamos um código de recuperação para ${email}.`
-      );
-      return true;
-    },
-
-    submitNewPassword: async () => {
-      setPendingProfile((prev) => ({
-        ...prev,
-        authenticated: true,
+        phone: input.phone,
       }));
       setAuthenticated(true);
       return true;
     },
+  };
+
+  const handleUpdateProfile = async (
+    input: ProfileUpdateInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const { firstName } = splitFullName(input.fullName);
+    setPendingProfile((prev) => ({
+      ...prev,
+      firstName: firstName || input.fullName,
+      fullName: input.fullName,
+      email: input.email,
+      location: input.location || 'Sua Cidade, UF',
+      phone: input.phone,
+      preferredStyle: input.preferredStyle ?? prev.preferredStyle,
+      avatarUrl: input.removeAvatar
+        ? undefined
+        : typeof input.avatarDataUrl === 'string' && input.avatarDataUrl
+          ? input.avatarDataUrl
+          : prev.avatarUrl,
+    }));
+    return { ok: true };
+  };
+
+  const handleChangePassword = async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    return { ok: true };
+  };
+
+  const handleToggleNotifications = async (enabled: boolean) => {
+    setPendingProfile((prev) => ({
+      ...prev,
+      notificationsEnabled: enabled,
+    }));
   };
 
   const handleSignOut = async () => {
@@ -134,8 +138,14 @@ export default function PreviewAuthAdapter({
       isAuthenticated={authenticated}
       initialAuthMode={initialAuthMode}
       initialTab={initialTab}
+      initialCheckoutStep={initialCheckoutStep}
+      initialWorkspaceMode={initialWorkspaceMode}
+      googleMapsApiKey={googleMapsApiKey}
       userProfile={pendingProfile}
       authHandlers={authHandlers}
+      onUpdateProfile={handleUpdateProfile}
+      onChangePassword={handleChangePassword}
+      onToggleNotifications={handleToggleNotifications}
       onSignOut={handleSignOut}
     />
   );

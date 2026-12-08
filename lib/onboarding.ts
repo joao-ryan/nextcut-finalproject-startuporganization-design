@@ -24,21 +24,21 @@ export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
     index: 0,
     title: 'Bem-Vindo ao Sistema',
     description:
-      'Encontre a melhor experiência de higiene na sua cidade com apenas um toque! Não perca o corte de cabelo ou o tratamento dos seus sonhos. Vamos começar agora!',
+      'Encontre a melhor experiência de barbearia e estilo na sua cidade com apenas um toque! Reserve seu horário com especialistas premiados.',
     ctaLabel: 'Vamos Começar',
-    imageSrc: '/assets/aistudio/homem1_4557f882.png',
-    imageAlt: 'Barbeiro sorrindo segurando tesoura profissional',
-    portraitAlign: 'right',
+    imageSrc: '/assets/aistudio/imagem1introdu__o_563e6409.png',
+    imageAlt: 'Barbeiro profissional sorridente segurando tesoura na barbearia',
+    portraitAlign: 'center',
   },
   {
     id: 'slide-2',
     index: 1,
     title: 'Procurando um Serviço?',
     description:
-      'Encontre a melhor barbearia ao seu redor em segundos, marque uma consulta e desfrute da melhor experiência de higiene.',
+      'Encontre a barbearia ideal em segundos, selecione serviços exclusivos, utilize cupons e tenha pagamentos e agendamentos simplificados.',
     ctaLabel: 'Vamos Começar',
-    imageSrc: '/assets/aistudio/homem2_b16977f3.png',
-    imageAlt: 'Barbeiro pensativo segurando máquina de corte e cartão',
+    imageSrc: '/assets/aistudio/imagem2introducao_8929af2c.png',
+    imageAlt: 'Barbeiro especialista com máquina de acabamento e cartão NextCut',
     portraitAlign: 'center',
   },
   {
@@ -46,11 +46,11 @@ export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
     index: 2,
     title: 'Tudo nas suas mãos',
     description:
-      'Com NextCut, encontre barbearias de alta qualidade, veja avaliações e marque consultas facilmente. Consiga uma aparência confiante!',
+      'Acompanhe sua cadeira em tempo real, veja a rota no mapa, converse com seu barbeiro e garanta sempre sua melhor versão.',
     ctaLabel: 'Vamos Começar',
-    imageSrc: '/assets/aistudio/homem3_5f1ea4b5.png',
-    imageAlt: 'Barbeiro barbudo sorrindo e apontando para smartphone',
-    portraitAlign: 'right',
+    imageSrc: '/assets/aistudio/imagem3introducao_a64effdf.png',
+    imageAlt: 'Barbeiro animado apontando para o smartphone com catálogo de serviços',
+    portraitAlign: 'center',
   },
 ] as const;
 

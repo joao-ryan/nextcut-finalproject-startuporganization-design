@@ -21,13 +21,18 @@ import {
   cycleCarouselIndex,
   filterHomeAppointments,
 } from '@/lib/booking';
+import { useNextCutStore } from '@/components/NextCutStoreProvider';
+import type { NotificationRecord } from '@/types/domain';
 
 interface HomeBookingViewProps {
   userName?: string;
+  userLocation?: string;
   appointments: readonly AppointmentItem[];
   onToggleReminder: (id: string) => void;
   onOpenDetails: () => void;
   onOpenAllAppointments: () => void;
+  onNavigateTab?: (tab: NotificationRecord['targetTab']) => void;
+  onOpenSaasSetup?: () => void;
 }
 
 const CATEGORIES: readonly {
@@ -42,18 +47,22 @@ const CATEGORIES: readonly {
 ];
 
 export default function HomeBookingView({
-  userName = 'João Ryan',
+  userName = 'Novo Cliente',
+  userLocation = 'Sua Cidade, UF',
   appointments,
   onToggleReminder,
   onOpenDetails,
   onOpenAllAppointments,
+  onNavigateTab,
+  onOpenSaasSetup,
 }: HomeBookingViewProps) {
+  const { db, markAllNotificationsRead, clearNotifications } =
+    useNextCutStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] =
     useState<ServiceCategoryId>('all');
   const [promoIndex, setPromoIndex] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [hasUnread, setHasUnread] = useState(true);
   const [showFilterBar, setShowFilterBar] = useState(false);
 
   const visibleAppointments = filterHomeAppointments(
@@ -62,13 +71,18 @@ export default function HomeBookingView({
     searchQuery
   );
 
+  const unreadCount = db.notifications.filter((n) => !n.read).length;
+
   const handleSelectCategory = (id: Exclude<ServiceCategoryId, 'all'>) => {
     setActiveCategory((prev) => (prev === id ? 'all' : id));
   };
 
   const handleToggleNotifications = () => {
-    setShowNotifications((prev) => !prev);
-    setHasUnread(false);
+    const nextOpen = !showNotifications;
+    setShowNotifications(nextOpen);
+    if (nextOpen && unreadCount > 0) {
+      void markAllNotificationsRead();
+    }
   };
 
   return (
@@ -86,9 +100,13 @@ export default function HomeBookingView({
             <h1 className="font-display text-[21px] sm:text-[25px] font-bold tracking-[-0.01em] text-white">
               Olá, {userName}
             </h1>
-            <div className="mt-1 flex items-center gap-1.5 text-[13px] text-white/90">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-white/90">
               <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Maracanaú, CE</span>
+              <span>{userLocation}</span>
+              <span className="opacity-60" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-medium text-white/95">{db.shop.name}</span>
             </div>
           </div>
 
@@ -101,11 +119,13 @@ export default function HomeBookingView({
               className="w-11 h-11 rounded-full bg-[#191D26] text-white flex items-center justify-center hover:bg-[#232836] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Bell className="w-5 h-5" aria-hidden="true" />
-              {hasUnread && (
+              {unreadCount > 0 && (
                 <span
-                  aria-hidden="true"
-                  className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#EF4444] ring-2 ring-[#191D26]"
-                />
+                  aria-label={`${unreadCount} notificações não lidas`}
+                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EF4444] text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-[#191D26] tabular-nums"
+                >
+                  {unreadCount}
+                </span>
               )}
             </button>
 
@@ -113,24 +133,67 @@ export default function HomeBookingView({
               <div
                 role="region"
                 aria-label="Notificações recentes"
-                className="absolute right-0 mt-2 w-72 rounded-2xl bg-white text-[#111827] shadow-xl border border-[#E5E7EB] p-4 z-30"
+                className="absolute right-0 mt-2 w-80 rounded-2xl bg-white text-[#111827] shadow-xl border border-[#E5E7EB] p-4 z-30 space-y-3"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#111827]">
-                    Lembretes NextCut
+                    Lembretes &amp; Alertas NextCut
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowNotifications(false)}
-                    className="text-xs font-medium text-[#1E5AF2] hover:underline"
-                  >
-                    Fechar
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    {db.notifications.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void clearNotifications()}
+                        className="text-xs font-medium text-[#DC2626] hover:underline cursor-pointer"
+                      >
+                        Limpar tudo
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-xs font-medium text-[#1E5AF2] hover:underline cursor-pointer"
+                    >
+                      Fechar
+                    </button>
+                  </div>
                 </div>
-                <p className="mt-2 text-xs text-[#4B5563] leading-relaxed">
-                  Seu horário de Corte Degradê + Barba está confirmado para 23
-                  de Outubro às 10:00.
-                </p>
+                {db.notifications.length === 0 ? (
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] p-4 text-center">
+                    <p className="text-xs font-semibold text-[#111827]">
+                      Nenhum lembrete ainda
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#64748B]">
+                      Confirmações de cortes, check-ins e atualizações aparecerão aqui.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {db.notifications.map((notif) => (
+                      <button
+                        key={notif.id}
+                        type="button"
+                        onClick={() => {
+                          setShowNotifications(false);
+                          onNavigateTab?.(notif.targetTab);
+                        }}
+                        className="w-full text-left rounded-xl bg-[#F8FAFC] hover:bg-[#EEF4FF] border border-[#E5E7EB] p-2.5 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#141E6B] truncate">
+                            {notif.title}
+                          </span>
+                          <span className="text-[10px] text-[#64748B] shrink-0 tabular-nums">
+                            {notif.timeLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#4B5563] leading-snug">
+                          {notif.message}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -396,7 +459,37 @@ export default function HomeBookingView({
             </button>
           </div>
 
-          {visibleAppointments.length === 0 ? (
+          {appointments.length === 0 ? (
+            <div className="rounded-[18px] bg-white border border-dashed border-[#CBD5E1] p-6 text-center">
+              <p className="text-sm font-bold text-[#111827]">
+                Sua agenda está zerada
+              </p>
+              <p className="mt-1.5 text-xs text-[#6B7280] leading-relaxed">
+                {db.barbers.length === 0 || db.services.length === 0
+                  ? 'Cadastre a barbearia, os barbeiros e os serviços no Painel SaaS para começar a receber agendamentos do zero.'
+                  : 'Escolha um profissional e horário para criar seu primeiro agendamento.'}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenDetails}
+                  className="h-10 px-4 rounded-xl bg-[#1E5AF2] text-xs font-semibold text-white hover:bg-[#194ED6] cursor-pointer"
+                >
+                  Agendar Corte
+                </button>
+                {(db.barbers.length === 0 || db.services.length === 0) &&
+                  onOpenSaasSetup && (
+                    <button
+                      type="button"
+                      onClick={onOpenSaasSetup}
+                      className="h-10 px-4 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-xs font-semibold text-[#141E6B] hover:bg-[#EEF4FF] cursor-pointer"
+                    >
+                      Configurar Barbearia
+                    </button>
+                  )}
+              </div>
+            </div>
+          ) : visibleAppointments.length === 0 ? (
             <div className="rounded-[18px] bg-white border border-[#E5E7EB] p-6 text-center">
               <p className="text-sm font-semibold text-[#111827]">
                 Nenhum agendamento encontrado

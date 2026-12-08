@@ -7,11 +7,13 @@ import { usePWAInstall } from '@/hooks/usePWAInstall';
 interface PWAInstallButtonProps {
   variant?: 'dark' | 'light';
   compact?: boolean;
+  iconOnly?: boolean;
 }
 
 export default function PWAInstallButton({
   variant = 'dark',
   compact = false,
+  iconOnly = false,
 }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
@@ -31,10 +33,13 @@ export default function PWAInstallButton({
     setShowGuide(true);
   };
 
-  const buttonClasses =
-    variant === 'light'
-      ? 'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border border-[#262B35]/15 bg-white/80 text-[#262B35] text-sm font-medium hover:bg-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6]'
-      : 'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border border-white/15 bg-white/5 text-white text-sm font-medium hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8]';
+  const buttonClasses = iconOnly
+    ? variant === 'light'
+      ? 'w-11 h-11 mx-auto flex items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#4B5563] hover:text-[#1E5AF2] hover:bg-[#EEF4FF] hover:border-[#BFDBFE] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6]'
+      : 'w-11 h-11 mx-auto flex items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white hover:bg-white/15 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8]'
+    : variant === 'light'
+      ? 'w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border border-[#262B35]/15 bg-white/80 text-[#262B35] text-sm font-medium hover:bg-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6]'
+      : 'w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border border-white/15 bg-white/5 text-white text-sm font-medium hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8]';
 
   return (
     <>
@@ -43,9 +48,12 @@ export default function PWAInstallButton({
         onClick={handleClick}
         className={buttonClasses}
         aria-label="Instalar aplicativo NextCut no celular"
+        title="Instalar aplicativo NextCut no celular"
       >
         <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{compact ? 'Instalar App' : 'Instalar no Celular'}</span>
+        {!iconOnly && (
+          <span>{compact ? 'Instalar App' : 'Instalar no Celular'}</span>
+        )}
       </button>
 
       {showGuide && (

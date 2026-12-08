@@ -164,18 +164,18 @@ export default function OnboardingFlow({
                 aria-label="Iniciar NextCut"
                 className="group flex flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8] rounded-3xl p-4 cursor-pointer"
               >
-                {!failedImages['/assets/aistudio/Group_1194_155cb884.png'] ? (
+                {!failedImages['/assets/aistudio/logonextcut_3d470926.png'] ? (
                   <Image
-                    src="/assets/aistudio/Group_1194_155cb884.png"
+                    src="/assets/aistudio/logonextcut_3d470926.png"
                     alt="NextCut — Agendamento Inteligente"
                     width={260}
                     height={260}
                     priority
                     referrerPolicy="no-referrer"
                     onError={() =>
-                      handleImageError('/assets/aistudio/Group_1194_155cb884.png')
+                      handleImageError('/assets/aistudio/logonextcut_3d470926.png')
                     }
-                    className="w-52 h-52 lg:w-64 lg:h-64 object-contain transition-transform duration-200 group-hover:scale-[1.03] group-active:scale-[0.98]"
+                    className="w-48 h-48 lg:w-56 lg:h-56 object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-[1.03] group-active:scale-[0.98]"
                   />
                 ) : (
                   <div className="w-52 h-52 rounded-3xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-3">
@@ -222,7 +222,7 @@ export default function OnboardingFlow({
               aria-label={`Etapa ${currentSlide.index + 1} de 3: ${currentSlide.title}`}
               onPointerDown={handlePointerDown}
               onPointerUp={handlePointerUp}
-              className="lg:hidden h-[100dvh] w-full flex flex-col justify-between bg-[#ECEFF3] overflow-hidden relative select-none touch-pan-y"
+              className="lg:hidden h-[100dvh] w-full flex flex-col justify-between bg-[#080C1E] overflow-hidden relative select-none touch-pan-y"
             >
               <div className="relative z-20 flex items-center justify-between px-3 pt-3">
                 {currentSlide.index > 0 ? (
@@ -230,7 +230,7 @@ export default function OnboardingFlow({
                     type="button"
                     onClick={handleBack}
                     aria-label="Voltar para etapa anterior"
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#262B35]/75 hover:text-[#262B35] hover:bg-black/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6]"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6]"
                   >
                     <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -241,40 +241,36 @@ export default function OnboardingFlow({
                 <button
                   type="button"
                   onClick={handleSkip}
-                  className="min-h-[44px] px-3 text-xs font-medium text-[#262B35]/70 hover:text-[#262B35] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6] rounded-lg"
+                  className="min-h-[44px] px-3 text-xs font-medium text-white/70 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478E6] rounded-lg"
                 >
                   Pular
                 </button>
               </div>
 
-              <div className="relative flex-1 flex items-end justify-center overflow-hidden -mb-8">
+              <div className="relative flex-1 flex items-center justify-center overflow-hidden p-3">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={currentSlide.id}
-                    initial={{ opacity: 0, x: direction * 28 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: direction * -28 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className={`w-full h-full flex items-end ${
-                      currentSlide.portraitAlign === 'right'
-                        ? 'justify-end'
-                        : 'justify-center'
-                    }`}
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="w-full h-full flex items-center justify-center"
                   >
                     {!failedImages[currentSlide.imageSrc] ? (
                       <Image
                         src={currentSlide.imageSrc}
                         alt={currentSlide.imageAlt}
-                        width={412}
-                        height={580}
+                        width={480}
+                        height={540}
                         priority
                         referrerPolicy="no-referrer"
                         onError={() => handleImageError(currentSlide.imageSrc)}
-                        className="h-full max-h-[590px] w-auto object-contain object-bottom pointer-events-none select-none"
+                        className="h-full max-h-[50vh] w-auto object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.65)] pointer-events-none select-none"
                       />
                     ) : (
-                      <div className="w-64 h-80 mb-10 mx-auto rounded-3xl bg-[#DFE4EC] flex flex-col items-center justify-center gap-3 text-[#262B35]/60">
-                        <Scissors className="w-10 h-10" />
+                      <div className="w-64 h-80 mx-auto rounded-3xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-3 text-white/60">
+                        <Scissors className="w-10 h-10 text-[#3B95FF]" />
                         <span className="text-xs font-medium text-center px-4">
                           {currentSlide.imageAlt}
                         </span>
@@ -284,7 +280,7 @@ export default function OnboardingFlow({
                 </AnimatePresence>
               </div>
 
-              <div className="relative z-10 mx-3.5 rounded-t-[26px] bg-[#262B35] px-6 pt-6 pb-4 text-white shadow-[0_-10px_28px_rgba(15,23,42,0.14)]">
+              <div className="relative z-10 mx-3 rounded-[24px] bg-[#101633]/95 border border-white/10 px-5 pt-5 pb-4 text-white shadow-2xl mb-3 backdrop-blur-md">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={`${currentSlide.id}-copy`}
@@ -296,7 +292,7 @@ export default function OnboardingFlow({
                     <h1 className="font-display text-[22px] leading-[1.2] font-bold tracking-[-0.01em] text-white text-balance">
                       {currentSlide.title}
                     </h1>
-                    <p className="mt-2.5 text-[13px] leading-[1.52] text-[#C7CDD7]">
+                    <p className="mt-2 text-[13px] leading-[1.5] text-white/80">
                       {currentSlide.description}
                     </p>
                   </motion.div>
@@ -323,7 +319,7 @@ export default function OnboardingFlow({
                           className={`block h-1.5 rounded-full transition-all duration-200 ${
                             isActive
                               ? 'w-6 bg-[#2478E6]'
-                              : 'w-1.5 bg-white/90 hover:bg-white'
+                              : 'w-1.5 bg-white/80 hover:bg-white'
                           }`}
                         />
                       </button>
@@ -343,7 +339,7 @@ export default function OnboardingFlow({
                   {currentSlide.ctaLabel}
                 </button>
 
-                <div className="w-28 h-1 rounded-full bg-white/85 mx-auto mt-4" />
+                <div className="w-28 h-1 rounded-full bg-white/80 mx-auto mt-4" />
               </div>
             </section>
 
@@ -352,36 +348,45 @@ export default function OnboardingFlow({
               aria-label={`Introdução NextCut etapa ${currentSlide.index + 1} de 3`}
               className="hidden lg:grid lg:grid-cols-12 min-h-screen w-full"
             >
-              <div className="lg:col-span-5 bg-[#262B35] text-white flex flex-col justify-between px-12 py-10 xl:px-16 xl:py-12">
+              <div className="lg:col-span-5 bg-[#0D132A] text-white flex flex-col justify-between px-12 py-10 xl:px-16 xl:py-12 border-r border-white/8">
                 <div className="flex items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={handleRestart}
                     aria-label="Voltar para tela inicial NextCut"
-                    className="flex items-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8] rounded-lg overflow-hidden h-16"
+                    className="flex items-center gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8] rounded-lg"
                   >
                     <Image
-                      src="/assets/aistudio/Group_1194_155cb884.png"
+                      src="/assets/aistudio/logonextcut_3d470926.png"
                       alt="NextCut"
-                      width={128}
-                      height={128}
+                      width={44}
+                      height={44}
+                      priority
                       referrerPolicy="no-referrer"
-                      className="h-24 w-auto object-contain -ml-2"
+                      className="w-11 h-11 object-contain drop-shadow-sm"
                     />
+                    <div className="text-left">
+                      <span className="font-display text-xl font-bold tracking-tight text-white block leading-none">
+                        Next<span className="text-[#3B95FF]">Cut</span>
+                      </span>
+                      <span className="text-[10px] text-white/70 block mt-0.5">
+                        Agendamento Inteligente
+                      </span>
+                    </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleSkip}
-                    className="min-h-[44px] px-3 text-sm font-medium text-[#C7CDD7] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8] rounded-lg"
+                    className="min-h-[44px] px-3 text-sm font-medium text-white/70 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8] rounded-lg"
                   >
                     Pular introdução
                   </button>
                 </div>
 
                 <div className="my-auto py-8">
-                  <div className="text-xs font-medium tracking-wider text-[#6BA8FF] tabular-nums">
-                    0{currentSlide.index + 1} / 03
+                  <div className="text-xs font-semibold tracking-wider text-[#6BA8FF] tabular-nums uppercase">
+                    Etapa 0{currentSlide.index + 1} de 03
                   </div>
 
                   <AnimatePresence mode="wait" initial={false}>
@@ -392,10 +397,10 @@ export default function OnboardingFlow({
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                     >
-                      <h1 className="mt-3 font-display text-[clamp(2rem,2.7vw,2.65rem)] font-bold leading-[1.15] tracking-[-0.02em] text-white text-balance">
+                      <h1 className="mt-3 font-display text-[clamp(2.1rem,2.8vw,2.8rem)] font-bold leading-[1.14] tracking-[-0.02em] text-white text-balance">
                         {currentSlide.title}
                       </h1>
-                      <p className="mt-4 text-base leading-[1.65] text-[#C7CDD7] max-w-md">
+                      <p className="mt-4 text-base leading-[1.65] text-white/80 max-w-md">
                         {currentSlide.description}
                       </p>
                     </motion.div>
@@ -422,7 +427,7 @@ export default function OnboardingFlow({
                             className={`block h-1.5 rounded-full transition-all duration-200 ${
                               isActive
                                 ? 'w-8 bg-[#2478E6]'
-                                : 'w-2 bg-white/80 hover:bg-white'
+                                : 'w-2 bg-white/70 hover:bg-white'
                             }`}
                           />
                         </button>
@@ -430,12 +435,12 @@ export default function OnboardingFlow({
                     })}
                   </div>
 
-                  <div className="mt-5 flex items-center gap-3">
+                  <div className="mt-6 flex items-center gap-3">
                     {currentSlide.index > 0 && (
                       <button
                         type="button"
                         onClick={handleBack}
-                        className="h-12 px-5 rounded-[10px] border border-white/15 text-sm font-medium text-[#C7CDD7] hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8]"
+                        className="h-12 px-5 rounded-[10px] border border-white/20 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8AF8]"
                       >
                         Voltar
                       </button>
@@ -456,61 +461,58 @@ export default function OnboardingFlow({
                 </div>
 
                 <div className="pt-6 border-t border-white/10 flex items-center justify-between gap-4">
-                  <span className="text-xs text-[#C7CDD7]">
-                    Web SaaS · Aplicativo Android
+                  <span className="text-xs text-white/70">
+                    NextCut · Web SaaS &amp; Aplicativo Android
                   </span>
                   <PWAInstallButton variant="dark" compact />
                 </div>
               </div>
 
+              {/* Seamless Dark Studio Stage without gray box */}
               <div
-                className="lg:col-span-7 relative flex flex-col justify-end items-center overflow-hidden"
+                className="lg:col-span-7 relative flex items-center justify-center p-8 xl:p-14 overflow-hidden"
                 style={{
                   background:
-                    'radial-gradient(circle at 50% 45%, #F6F8FB 0%, #ECEFF3 68%, #DFE4EC 100%)',
+                    'radial-gradient(circle at 50% 50%, #151D48 0%, #0B1028 50%, #060918 100%)',
                 }}
               >
-                <div className="w-full flex-1 flex items-end justify-center pt-10 px-10 overflow-hidden">
-                  <div className="w-full max-w-[460px] h-[82vh] max-h-[680px] rounded-t-[36px] bg-[#E6EAF0] border-x border-t border-[#262B35]/8 shadow-[0_12px_40px_rgba(15,23,42,0.06)] flex items-end overflow-hidden">
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
-                        key={`${currentSlide.id}-desktop-visual`}
-                        initial={{ opacity: 0, x: direction * 32 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: direction * -32 }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className={`w-full h-full flex items-end ${
-                          currentSlide.portraitAlign === 'right'
-                            ? 'justify-end'
-                            : 'justify-center'
-                        }`}
-                      >
-                        {!failedImages[currentSlide.imageSrc] ? (
-                          <Image
-                            src={currentSlide.imageSrc}
-                            alt={currentSlide.imageAlt}
-                            width={480}
-                            height={680}
-                            priority
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              handleImageError(currentSlide.imageSrc)
-                            }
-                            className="h-[92%] w-auto object-contain object-bottom pointer-events-none select-none"
-                          />
-                        ) : (
-                          <div className="w-80 h-96 mb-16 mx-auto rounded-3xl bg-[#DFE4EC] flex flex-col items-center justify-center gap-3 text-[#262B35]/60">
-                            <Scissors className="w-12 h-12" />
-                            <span className="text-sm font-medium text-center px-6">
-                              {currentSlide.imageAlt}
-                            </span>
-                          </div>
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
+                {/* Subtle ambient lighting */}
+                <div className="absolute w-[520px] h-[520px] rounded-full bg-[#1E5AF2]/15 blur-3xl pointer-events-none" />
+
+                <div className="relative z-10 w-full h-full max-h-[82vh] flex items-center justify-center">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={`${currentSlide.id}-desktop-visual`}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      className="w-full h-full flex items-center justify-center"
+                    >
+                      {!failedImages[currentSlide.imageSrc] ? (
+                        <Image
+                          src={currentSlide.imageSrc}
+                          alt={currentSlide.imageAlt}
+                          width={720}
+                          height={720}
+                          priority
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            handleImageError(currentSlide.imageSrc)
+                          }
+                          className="max-h-[78vh] w-auto max-w-full object-contain drop-shadow-[0_24px_50px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                        />
+                      ) : (
+                        <div className="w-80 h-96 mx-auto rounded-3xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-3 text-white/60">
+                          <Scissors className="w-12 h-12 text-[#3B95FF]" />
+                          <span className="text-sm font-medium text-center px-6">
+                            {currentSlide.imageAlt}
+                          </span>
+                        </div>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
-                <div className="w-full h-3 bg-[#262B35]" aria-hidden="true" />
               </div>
             </section>
           </>
@@ -527,12 +529,12 @@ export default function OnboardingFlow({
           >
             <div className="w-full max-w-5xl flex items-center justify-between gap-4">
               <Image
-                src="/assets/aistudio/Group_1194_155cb884.png"
+                src="/assets/aistudio/logonextcut_3d470926.png"
                 alt="NextCut"
-                width={96}
-                height={96}
+                width={56}
+                height={56}
                 referrerPolicy="no-referrer"
-                className="h-14 w-auto object-contain"
+                className="w-12 h-12 object-contain drop-shadow-md"
               />
               <PWAInstallButton variant="dark" compact />
             </div>

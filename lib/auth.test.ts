@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applyOtpKeypadInput,
   formatPhoneDisplay,
   isValidEmail,
   isValidPhone,
@@ -58,27 +57,19 @@ test('phone formatting, email check, and splitFullName behave accurately', () =>
   });
 });
 
-test('applyOtpKeypadInput appends digits, supports backspace, and clamps to max length', () => {
-  let code = '';
-  code = applyOtpKeypadInput(code, '6', 6);
-  code = applyOtpKeypadInput(code, '9', 6);
-  code = applyOtpKeypadInput(code, '4', 6);
-  assert.equal(code, '694');
-
-  code = applyOtpKeypadInput(code, 'backspace', 6);
-  assert.equal(code, '69');
-
-  code = applyOtpKeypadInput('123456', '9', 6);
-  assert.equal(code, '123456');
-});
-
 test('mapClerkErrorMessage translates known Clerk error codes to Portuguese', () => {
   assert.equal(
     mapClerkErrorMessage({ code: 'form_password_incorrect' }),
     'Email ou senha incorretos.'
   );
   assert.equal(
-    mapClerkErrorMessage({ errors: [{ code: 'form_code_incorrect' }] }),
-    'Código de verificação inválido. Confira e tente novamente.'
+    mapClerkErrorMessage({ errors: [{ code: 'form_identifier_exists' }] }),
+    'Já existe uma conta cadastrada com este email.'
+  );
+  assert.equal(
+    mapClerkErrorMessage({
+      errors: [{ message: 'Passwords must be 15 characters or more.' }],
+    }),
+    'A senha deve ter pelo menos 15 caracteres.'
   );
 });

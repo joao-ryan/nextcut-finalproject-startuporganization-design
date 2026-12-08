@@ -1,17 +1,19 @@
-export type AuthScreenMode =
-  | 'login'
-  | 'register'
-  | 'verify-otp'
-  | 'forgot-password'
-  | 'reset-new-password';
+import type { MemberTierId } from '@/lib/profile';
 
-export type OtpPurpose = 'signup' | 'signin-mfa' | 'reset-password';
+export type AuthScreenMode = 'login' | 'register' | 'forgot-password';
 
 export interface AuthSessionProfile {
   authenticated: boolean;
   firstName: string;
   fullName: string;
   email: string;
+  location?: string;
+  phone?: string;
+  preferredStyle?: string;
+  avatarUrl?: string;
+  memberLevel?: MemberTierId;
+  points?: number;
+  notificationsEnabled?: boolean;
 }
 
 export interface LoginFormErrors {
@@ -124,20 +126,6 @@ export function validateRegisterForm(input: RegisterFormInput): {
   };
 }
 
-export function applyOtpKeypadInput(
-  currentCode: string,
-  key: string,
-  maxLength = 6
-): string {
-  const cleaned = extractDigits(currentCode).slice(0, maxLength);
-  if (key === 'backspace') {
-    return cleaned.slice(0, -1);
-  }
-  const digit = extractDigits(key);
-  if (!digit) return cleaned;
-  return (cleaned + digit).slice(0, maxLength);
-}
-
 export function mapClerkErrorMessage(err: unknown): string {
   if (!err || typeof err !== 'object') {
     return 'Não foi possível concluir a autenticação. Tente novamente.';
@@ -152,28 +140,39 @@ export function mapClerkErrorMessage(err: unknown): string {
 
   const firstErr = maybeClerkErr.errors?.[0];
   const code = firstErr?.code ?? maybeClerkErr.code ?? '';
+  const rawMessage =
+    firstErr?.longMessage ||
+    firstErr?.message ||
+    maybeClerkErr.longMessage ||
+    maybeClerkErr.message ||
+    '';
+
+  const minLengthMatch = rawMessage.match(
+    /Passwords must be (\d+) characters or more/i
+  );
+  if (minLengthMatch || code === 'form_password_length_too_short') {
+    const minLen = minLengthMatch?.[1] ?? '8';
+    return `A senha deve ter pelo menos ${minLen} caracteres.`;
+  }
+
+  if (rawMessage.toLowerCase().includes('phone_number')) {
+    return 'Informe um telefone válido com DDD (ex: (85) 99999-9999).';
+  }
 
   switch (code) {
     case 'form_identifier_not_found':
-      return 'Nenhuma conta encontrada com este email.';
+      return 'Email ou senha incorretos.';
     case 'form_password_incorrect':
       return 'Email ou senha incorretos.';
-    case 'form_code_incorrect':
-      return 'Código de verificação inválido. Confira e tente novamente.';
     case 'form_identifier_exists':
       return 'Já existe uma conta cadastrada com este email.';
     case 'form_password_pwned':
       return 'Escolha uma senha mais forte e menos comum.';
     case 'form_param_format_invalid':
       return 'Formato de email ou telefone inválido.';
-    case 'verification_expired':
-      return 'O código expirou. Solicite um novo código abaixo.';
     default:
       return (
-        firstErr?.longMessage ||
-        firstErr?.message ||
-        maybeClerkErr.longMessage ||
-        maybeClerkErr.message ||
+        rawMessage ||
         'Erro ao autenticar. Verifique os dados e tente novamente.'
       );
   }
