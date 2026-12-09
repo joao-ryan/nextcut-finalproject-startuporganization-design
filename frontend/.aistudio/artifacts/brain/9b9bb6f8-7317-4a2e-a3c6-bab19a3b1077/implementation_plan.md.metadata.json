@@ -1,0 +1,6 @@
+{
+  "summary":  "Plano de implementação para atualização da identidade visual e arquitetura do NextCut: novo logo transparente na navbar, foto cinematográfica na metade esquerda (50%) da tela de login, integração das 3 novas artes na introdução em fundo escuro sem moldura cinza, remoção de rotas REST de dados para arquitetura puramente frontend local limpa e refinamento contra erros.",
+  "updatedAt":  "2026-12-08T21:22:43.983905874Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

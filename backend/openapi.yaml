@@ -1,0 +1,91 @@
+﻿openapi: 3.0.3
+info:
+  title: NextCut API
+  version: 1.0.0
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check
+      responses: { "200": { description: OK } }
+  /auth/register:
+    post:
+      security: []
+      summary: Register user + create tenant (first user becomes owner)
+  /auth/login:
+    post:
+      security: []
+      summary: Login
+  /auth/me:
+    get:
+      summary: Current user
+  /bootstrap:
+    get: { summary: Get tenant state (NextCutDatabaseState) }
+    put: { summary: Import snapshot (disabled) }
+  /bootstrap/reset:
+    post: { summary: Reset tenant data }
+  /shop:
+    patch: { summary: Update shop settings }
+  /bookings:
+    post: { summary: Create unified booking (conflict-safe) }
+  /reservations/active/stage:
+    patch: { summary: Advance/set active reservation stage }
+  /reservations/active/cancel:
+    post: { summary: Cancel active reservation }
+  /reservations/{id}/review:
+    post: { summary: Submit review }
+  /appointments/{id}/status:
+    patch: { summary: Update appointment status }
+  /appointments/{id}/reminder:
+    patch: { summary: Toggle reminder }
+  /appointments/{id}/promote:
+    post: { summary: Promote appointment to chair }
+  /appointments/{id}:
+    delete: { summary: Delete appointment }
+  /services:
+    post: { summary: Upsert service }
+  /services/{id}/toggle:
+    patch: { summary: Toggle service }
+  /services/{id}:
+    delete: { summary: Delete service }
+  /coupons:
+    post: { summary: Upsert coupon }
+  /coupons/{id}/toggle:
+    patch: { summary: Toggle coupon }
+  /coupons/{id}:
+    delete: { summary: Delete coupon }
+  /clients:
+    post: { summary: Upsert client }
+  /clients/{id}:
+    delete: { summary: Delete client }
+  /barbers:
+    post: { summary: Upsert barber }
+  /barbers/{id}/status:
+    patch: { summary: Update barber status }
+  /barbers/{id}:
+    delete: { summary: Delete barber }
+  /schedule/slots/toggle:
+    post: { summary: Toggle blocked slot }
+  /finance/transactions/{id}:
+    patch: { summary: Update transaction status }
+    delete: { summary: Delete transaction }
+  /messages/threads:
+    post: { summary: Start/get barber thread }
+  /messages/threads/{id}:
+    post: { summary: Send message }
+  /messages/threads/{id}/read:
+    patch: { summary: Mark thread read }
+  /notifications/read-all:
+    post: { summary: Mark all notifications read }
+  /notifications:
+    delete: { summary: Clear notifications }
