@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import { DM_Sans, Plus_Jakarta_Sans } from 'next/font/google';
 import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
@@ -26,27 +26,32 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'NextCut — Agendamento Inteligente',
+  title: 'NextCut - Agendamento Inteligente',
   description:
     'Agendamento inteligente de barbearias e produtos de beleza para web e aplicativo Android.',
+  applicationName: 'NextCut',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
     title: 'NextCut',
   },
   icons: {
-    icon: '/icon.svg',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'NextCut — Agendamento Inteligente',
+    title: 'NextCut - Agendamento Inteligente',
     description:
       'Agendamento inteligente de barbearias e produtos de beleza para web e aplicativo Android.',
     type: 'website',
+    siteName: 'NextCut',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NextCut — Agendamento Inteligente',
+    title: 'NextCut - Agendamento Inteligente',
     description:
       'Agendamento inteligente de barbearias e produtos de beleza para web e aplicativo Android.',
   },

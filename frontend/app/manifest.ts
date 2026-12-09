@@ -1,9 +1,9 @@
-import type { MetadataRoute } from 'next';
+﻿import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'NextCut — Agendamento Inteligente',
+    name: 'NextCut - Agendamento Inteligente',
     short_name: 'NextCut',
     description:
       'Agendamento inteligente de barbearias e produtos de beleza para web e celular.',

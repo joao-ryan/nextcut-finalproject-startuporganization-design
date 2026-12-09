@@ -254,3 +254,4 @@ npm run build       # compila
 ---
 
 Feito com cuidado para rodar de ponta a ponta. ✂️
+Feito por: João Ryan Maranhão de Castro, João Werton Almeida Sampaio;
