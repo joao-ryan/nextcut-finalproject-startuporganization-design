@@ -103,9 +103,11 @@ const NextCutStoreContext = createContext<NextCutStoreContextValue | null>(
 export function NextCutStoreProvider({
   children,
   initialWorkspaceMode = 'client',
+  isAuthenticated = false,
 }: {
   children: React.ReactNode;
   initialWorkspaceMode?: WorkspaceMode;
+  isAuthenticated?: boolean;
 }) {
   const repo = useMemo(() => getNextCutRepository(), []);
   const [db, setDb] = useState<NextCutDatabaseState>(() =>
@@ -126,6 +128,18 @@ export function NextCutStoreProvider({
 
   useEffect(() => {
     let active = true;
+
+    // In API mode the backend requires auth; skip bootstrap until logged in.
+    if (repo.mode === 'api' && !isAuthenticated) {
+      setDb(createInitialSeedState());
+      setSyncError(null);
+      setIsHydrated(true);
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsHydrated(false);
     repo
       .loadState()
       .then((loaded) => {
@@ -138,14 +152,14 @@ export function NextCutStoreProvider({
         setSyncError(
           err instanceof Error
             ? err.message
-            : 'Falha ao carregar os dados locais.'
+            : 'Falha ao carregar os dados.'
         );
         setIsHydrated(true);
       });
     return () => {
       active = false;
     };
-  }, [repo]);
+  }, [repo, isAuthenticated]);
 
   const runMutation = useCallback(
     async (task: () => Promise<NextCutDatabaseState>) => {

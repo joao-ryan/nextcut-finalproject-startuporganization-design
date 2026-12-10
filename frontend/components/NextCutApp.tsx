@@ -913,7 +913,10 @@ export default function NextCutApp({
   ...shellProps
 }: NextCutAppProps) {
   return (
-    <NextCutStoreProvider initialWorkspaceMode={initialWorkspaceMode}>
+    <NextCutStoreProvider
+      initialWorkspaceMode={initialWorkspaceMode}
+      isAuthenticated={shellProps.isAuthenticated}
+    >
       <NextCutShell {...shellProps} />
     </NextCutStoreProvider>
   );

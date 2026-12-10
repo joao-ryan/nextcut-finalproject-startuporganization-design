@@ -82,9 +82,12 @@ export default function ApiAuthAdapter({
     })();
   }, [baseUrl]);
 
-  const saveSession = (data: SessionResponse) => {
+  const saveSession = (data: SessionResponse): boolean => {
     const token = data.session?.access_token;
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    if (!token) {
+      return false;
+    }
+    window.localStorage.setItem(TOKEN_KEY, token);
     const fullName = data.user?.fullName || "Cliente";
     setProfile((p) => ({
       ...p,
@@ -94,6 +97,7 @@ export default function ApiAuthAdapter({
       email: data.user?.email || p.email,
       phone: data.user?.phone || "",
     }));
+    return true;
   };
 
   const parseError = async (res: Response) => {
@@ -111,18 +115,34 @@ export default function ApiAuthAdapter({
       try {
         const res = await fetch(`${baseUrl}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
         if (!res.ok) { setServerError(await parseError(res)); return false; }
-        saveSession((await res.json()) as SessionResponse);
+        const ok = saveSession((await res.json()) as SessionResponse);
+        if (!ok) { setServerError("Login n?o retornou sess?o v?lida. Tente novamente."); return false; }
         return true;
-      } catch { setServerError("Falha de conexão com o backend."); return false; } finally { setIsSubmitting(false); }
+      } catch {
+        setServerError("Falha de conex?o com o backend.");
+        return false;
+      } finally {
+        setIsSubmitting(false);
+      }
     },
     submitRegister: async (input: RegisterFormInput) => {
       setIsSubmitting(true); setServerError(null);
       try {
-        const res = await fetch(`${baseUrl}/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: input.fullName, email: input.email, password: input.password, phone: input.phone }) });
+        const res = await fetch(`${baseUrl}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fullName: input.fullName, email: input.email, password: input.password, phone: input.phone }),
+        });
         if (!res.ok) { setServerError(await parseError(res)); return false; }
-        saveSession((await res.json()) as SessionResponse);
+        const ok = saveSession((await res.json()) as SessionResponse);
+        if (!ok) { setServerError("Conta criada, mas a sess?o n?o foi retornada. Fa?a login."); return false; }
         return true;
-      } catch { setServerError("Falha de conexão com o backend."); return false; } finally { setIsSubmitting(false); }
+      } catch {
+        setServerError("Falha de conex?o com o backend.");
+        return false;
+      } finally {
+        setIsSubmitting(false);
+      }
     },
   };
 
@@ -152,3 +172,4 @@ export default function ApiAuthAdapter({
     />
   );
 }
+
