@@ -912,8 +912,11 @@ export default function NextCutApp({
   initialWorkspaceMode = 'client',
   ...shellProps
 }: NextCutAppProps) {
+  const storeKey = `${initialWorkspaceMode}:${shellProps.isAuthenticated ? 'auth' : 'guest'}`;
+
   return (
     <NextCutStoreProvider
+      key={storeKey}
       initialWorkspaceMode={initialWorkspaceMode}
       isAuthenticated={shellProps.isAuthenticated}
     >

@@ -110,10 +110,11 @@ export function NextCutStoreProvider({
   isAuthenticated?: boolean;
 }) {
   const repo = useMemo(() => getNextCutRepository(), []);
+  const shouldSkipBootstrap = repo.mode === 'api' && !isAuthenticated;
   const [db, setDb] = useState<NextCutDatabaseState>(() =>
     createInitialSeedState()
   );
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(() => shouldSkipBootstrap);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [workspaceMode, setWorkspaceMode] =
@@ -127,20 +128,14 @@ export function NextCutStoreProvider({
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-
     // In API mode the backend requires auth; skip bootstrap until logged in.
-    if (repo.mode === 'api' && !isAuthenticated) {
-      setDb(createInitialSeedState());
-      setSyncError(null);
-      setIsHydrated(true);
-      return () => {
-        active = false;
-      };
+    // Provider is remounted when auth/mode changes, so we avoid synchronous setState resets here.
+    if (shouldSkipBootstrap) {
+      return;
     }
 
-    setIsHydrated(false);
-    repo
+    let active = true;
+    void repo
       .loadState()
       .then((loaded) => {
         if (!active) return;
@@ -152,22 +147,23 @@ export function NextCutStoreProvider({
         const message =
           err instanceof Error ? err.message : 'Falha ao carregar os dados.';
         // Ignore auth bootstrap errors when session is missing/expired.
-        if (repo.mode === 'api' && /\(401\)|UNAUTHORIZED|Missing Bearer token/i.test(message)) {
+        if (repo.mode === 'api' && /(401|UNAUTHORIZED|Missing Bearer token)/i.test(message)) {
           if (typeof window !== 'undefined') {
             window.localStorage.removeItem('nextcut_access_token');
             window.dispatchEvent(new Event('nextcut:unauthorized'));
           }
-          setSyncError(isAuthenticated ? 'Sua sess?o expirou. Fa?a login novamente.' : null);
+          setSyncError('Sua sess?o expirou. Fa?a login novamente.');
           setIsHydrated(true);
           return;
         }
         setSyncError(message);
         setIsHydrated(true);
       });
+
     return () => {
       active = false;
     };
-  }, [repo, isAuthenticated]);
+  }, [repo, shouldSkipBootstrap]);
 
   const runMutation = useCallback(
     async (task: () => Promise<NextCutDatabaseState>): Promise<boolean> => {
