@@ -476,7 +476,7 @@ export default function SaasConsoleView({
   const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponCode.trim()) return;
-    await upsertCoupon({
+    const ok = await upsertCoupon({
       id: editingCouponId,
       code: couponCode.trim().toUpperCase(),
       type: couponType,
@@ -488,6 +488,7 @@ export default function SaasConsoleView({
         })`,
       expiresAtLabel: couponExpiresAt.trim() || '31/12/2026',
     });
+    if (!ok) return;
     setShowCouponModal(false);
     notify(
       editingCouponId
@@ -503,7 +504,7 @@ export default function SaasConsoleView({
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
-    await upsertBarber({
+    const ok = await upsertBarber({
       id: editingBarberId,
       name: barberName.trim(),
       shopName: db.shop.name,
@@ -512,7 +513,7 @@ export default function SaasConsoleView({
       neighborhood: barberNeighborhood.trim() || db.shop.cityState,
       bio:
         barberBio.trim() ||
-        'Especialista em cortes masculinos, acabamento milimétrico e atendimento pontual.',
+        'Especialista em cortes masculinos, acabamento milim?trico e atendimento pontual.',
       experienceYears: Math.max(1, barberExperienceYears),
       workingHoursLabel: barberWorkingHours.trim() || db.shop.openHoursLabel,
       instagramHandle: barberInstagram.trim() || undefined,
@@ -520,14 +521,15 @@ export default function SaasConsoleView({
       tags: parsedTags.length > 0 ? parsedTags : ['Corte', 'Barba'],
       commissionPercent: barberCommission,
       startingPrice: barberPrice,
-      nextAvailableSlot: barberNextSlot.trim() || 'Hoje · 16:00',
+      nextAvailableSlot: barberNextSlot.trim() || 'Hoje ?s 16:00',
       status: barberStatus,
     });
+    if (!ok) return;
     setShowBarberModal(false);
     notify(
       editingBarberId
         ? 'Perfil do barbeiro atualizado e sincronizado.'
-        : 'Barbeiro adicionado à equipe e visível em Encontrar Perfis.'
+        : 'Barbeiro adicionado ? equipe e vis?vel em Encontrar Perfis.'
     );
   };
 
@@ -620,7 +622,7 @@ export default function SaasConsoleView({
     {
       label: 'Pelo menos 1 barbeiro cadastrado na equipe',
       done: db.barbers.length > 0,
-      actionLabel: 'Adicionar Barbeiro',
+      actionLabel: 'Adicionar barbeiro',
       onClick: () => {
         setSaasSection('team');
         openBarberModal();

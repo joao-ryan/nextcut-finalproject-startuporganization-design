@@ -42,43 +42,43 @@ interface NextCutStoreContextValue {
   activeThreadId: string | null;
   setActiveThreadId: (threadId: string | null) => void;
   clearSyncError: () => void;
-  updateShopSettings: (input: ShopSettingsInput) => Promise<void>;
-  createBooking: (input: CreateUnifiedBookingInput) => Promise<void>;
-  updateReservationStage: (nextStage?: ReservationStage) => Promise<void>;
-  cancelActiveReservation: () => Promise<void>;
-  promoteAppointmentToChair: (appointmentId: string) => Promise<void>;
-  deleteAppointment: (appointmentId: string) => Promise<void>;
+  updateShopSettings: (input: ShopSettingsInput) => Promise<boolean>;
+  createBooking: (input: CreateUnifiedBookingInput) => Promise<boolean>;
+  updateReservationStage: (nextStage?: ReservationStage) => Promise<boolean>;
+  cancelActiveReservation: () => Promise<boolean>;
+  promoteAppointmentToChair: (appointmentId: string) => Promise<boolean>;
+  deleteAppointment: (appointmentId: string) => Promise<boolean>;
   submitReview: (
     reservationId: string,
     rating: number,
     tags: readonly string[],
     comment: string
-  ) => Promise<void>;
-  toggleAppointmentReminder: (appointmentId: string) => Promise<void>;
+  ) => Promise<boolean>;
+  toggleAppointmentReminder: (appointmentId: string) => Promise<boolean>;
   updateAppointmentStatus: (
     appointmentId: string,
     status: AppointmentStatus
-  ) => Promise<void>;
-  upsertService: (input: UpsertServiceInput) => Promise<void>;
-  toggleServiceActive: (serviceId: string) => Promise<void>;
-  deleteService: (serviceId: string) => Promise<void>;
-  upsertCoupon: (input: UpsertCouponInput) => Promise<void>;
-  toggleCouponActive: (couponId: string) => Promise<void>;
-  deleteCoupon: (couponId: string) => Promise<void>;
-  upsertClient: (input: UpsertClientInput) => Promise<void>;
-  deleteClient: (clientId: string) => Promise<void>;
-  upsertBarber: (input: UpsertBarberInput) => Promise<void>;
+  ) => Promise<boolean>;
+  upsertService: (input: UpsertServiceInput) => Promise<boolean>;
+  toggleServiceActive: (serviceId: string) => Promise<boolean>;
+  deleteService: (serviceId: string) => Promise<boolean>;
+  upsertCoupon: (input: UpsertCouponInput) => Promise<boolean>;
+  toggleCouponActive: (couponId: string) => Promise<boolean>;
+  deleteCoupon: (couponId: string) => Promise<boolean>;
+  upsertClient: (input: UpsertClientInput) => Promise<boolean>;
+  deleteClient: (clientId: string) => Promise<boolean>;
+  upsertBarber: (input: UpsertBarberInput) => Promise<boolean>;
   updateBarberStatus: (
     barberId: string,
     status: BarberShiftStatus
-  ) => Promise<void>;
-  deleteBarber: (barberId: string) => Promise<void>;
-  toggleTimeSlotLock: (time: string) => Promise<void>;
+  ) => Promise<boolean>;
+  deleteBarber: (barberId: string) => Promise<boolean>;
+  toggleTimeSlotLock: (time: string) => Promise<boolean>;
   updateTransactionStatus: (
     transactionId: string,
     status: TransactionStatus
-  ) => Promise<void>;
-  deleteTransaction: (transactionId: string) => Promise<void>;
+  ) => Promise<boolean>;
+  deleteTransaction: (transactionId: string) => Promise<boolean>;
   startBarberThread: (
     barberId: string,
     contextLabel?: string
@@ -87,13 +87,13 @@ interface NextCutStoreContextValue {
     threadId: string,
     text: string,
     sender?: 'user' | 'shop'
-  ) => Promise<void>;
-  markThreadRead: (threadId: string) => Promise<void>;
-  markAllNotificationsRead: () => Promise<void>;
-  clearNotifications: () => Promise<void>;
-  resetDemoState: () => Promise<void>;
-  loadDemoData: () => Promise<void>;
-  importDatabaseState: (state: NextCutDatabaseState) => Promise<void>;
+  ) => Promise<boolean>;
+  markThreadRead: (threadId: string) => Promise<boolean>;
+  markAllNotificationsRead: () => Promise<boolean>;
+  clearNotifications: () => Promise<boolean>;
+  resetDemoState: () => Promise<boolean>;
+  loadDemoData: () => Promise<boolean>;
+  importDatabaseState: (state: NextCutDatabaseState) => Promise<boolean>;
 }
 
 const NextCutStoreContext = createContext<NextCutStoreContextValue | null>(
@@ -149,11 +149,19 @@ export function NextCutStoreProvider({
       })
       .catch((err) => {
         if (!active) return;
-        setSyncError(
-          err instanceof Error
-            ? err.message
-            : 'Falha ao carregar os dados.'
-        );
+        const message =
+          err instanceof Error ? err.message : 'Falha ao carregar os dados.';
+        // Ignore auth bootstrap errors when session is missing/expired.
+        if (repo.mode === 'api' && /\(401\)|UNAUTHORIZED|Missing Bearer token/i.test(message)) {
+          if (typeof window !== 'undefined') {
+            window.localStorage.removeItem('nextcut_access_token');
+            window.dispatchEvent(new Event('nextcut:unauthorized'));
+          }
+          setSyncError(isAuthenticated ? 'Sua sess?o expirou. Fa?a login novamente.' : null);
+          setIsHydrated(true);
+          return;
+        }
+        setSyncError(message);
         setIsHydrated(true);
       });
     return () => {
@@ -162,60 +170,70 @@ export function NextCutStoreProvider({
   }, [repo, isAuthenticated]);
 
   const runMutation = useCallback(
-    async (task: () => Promise<NextCutDatabaseState>) => {
+    async (task: () => Promise<NextCutDatabaseState>): Promise<boolean> => {
       setIsSyncing(true);
       setSyncError(null);
       try {
         const next = await task();
         setDb(next);
+        return true;
       } catch (err) {
-        setSyncError(
+        const message =
           err instanceof Error
             ? err.message
-            : 'Não foi possível salvar a alteração.'
-        );
+            : 'N?o foi poss?vel salvar a altera??o.';
+        if (repo.mode === 'api' && /(401|UNAUTHORIZED|Missing Bearer token)/i.test(message)) {
+          if (typeof window !== 'undefined') {
+            window.localStorage.removeItem('nextcut_access_token');
+            window.dispatchEvent(new Event('nextcut:unauthorized'));
+          }
+          setSyncError('Sua sess?o expirou. Fa?a login novamente.');
+        } else {
+          setSyncError(message);
+        }
+        return false;
       } finally {
         setIsSyncing(false);
       }
     },
-    []
+    [repo.mode]
   );
 
   const updateShopSettings = useCallback(
     async (input: ShopSettingsInput) => {
-      await runMutation(() => repo.updateShopSettings(input));
+      return runMutation(() => repo.updateShopSettings(input));
     },
     [repo, runMutation]
   );
 
   const createBooking = useCallback(
     async (input: CreateUnifiedBookingInput) => {
-      await runMutation(() => repo.createBooking(input));
+      return runMutation(() => repo.createBooking(input));
     },
     [repo, runMutation]
   );
 
   const updateReservationStage = useCallback(
     async (nextStage?: ReservationStage) => {
-      await runMutation(() => repo.updateReservationStage(nextStage));
+      return runMutation(() => repo.updateReservationStage(nextStage));
     },
     [repo, runMutation]
   );
 
   const cancelActiveReservation = useCallback(async () => {
-    await runMutation(() => repo.cancelActiveReservation());
+    return runMutation(() => repo.cancelActiveReservation());
   }, [repo, runMutation]);
 
   const promoteAppointmentToChair = useCallback(
     async (appointmentId: string) => {
-      await runMutation(() => repo.promoteAppointmentToChair(appointmentId));
+      return runMutation(() => repo.promoteAppointmentToChair(appointmentId));
     },
     [repo, runMutation]
   );
 
   const deleteAppointment = useCallback(
     async (appointmentId: string) => {
-      await runMutation(() => repo.deleteAppointment(appointmentId));
+      return runMutation(() => repo.deleteAppointment(appointmentId));
     },
     [repo, runMutation]
   );
@@ -227,7 +245,7 @@ export function NextCutStoreProvider({
       tags: readonly string[],
       comment: string
     ) => {
-      await runMutation(() =>
+      return runMutation(() =>
         repo.submitReview(reservationId, rating, tags, comment)
       );
     },
@@ -236,14 +254,14 @@ export function NextCutStoreProvider({
 
   const toggleAppointmentReminder = useCallback(
     async (appointmentId: string) => {
-      await runMutation(() => repo.toggleAppointmentReminder(appointmentId));
+      return runMutation(() => repo.toggleAppointmentReminder(appointmentId));
     },
     [repo, runMutation]
   );
 
   const updateAppointmentStatus = useCallback(
     async (appointmentId: string, status: AppointmentStatus) => {
-      await runMutation(() =>
+      return runMutation(() =>
         repo.updateAppointmentStatus(appointmentId, status)
       );
     },
@@ -252,91 +270,91 @@ export function NextCutStoreProvider({
 
   const upsertService = useCallback(
     async (input: UpsertServiceInput) => {
-      await runMutation(() => repo.upsertService(input));
+      return runMutation(() => repo.upsertService(input));
     },
     [repo, runMutation]
   );
 
   const toggleServiceActive = useCallback(
     async (serviceId: string) => {
-      await runMutation(() => repo.toggleServiceActive(serviceId));
+      return runMutation(() => repo.toggleServiceActive(serviceId));
     },
     [repo, runMutation]
   );
 
   const deleteService = useCallback(
     async (serviceId: string) => {
-      await runMutation(() => repo.deleteService(serviceId));
+      return runMutation(() => repo.deleteService(serviceId));
     },
     [repo, runMutation]
   );
 
   const upsertCoupon = useCallback(
     async (input: UpsertCouponInput) => {
-      await runMutation(() => repo.upsertCoupon(input));
+      return runMutation(() => repo.upsertCoupon(input));
     },
     [repo, runMutation]
   );
 
   const toggleCouponActive = useCallback(
     async (couponId: string) => {
-      await runMutation(() => repo.toggleCouponActive(couponId));
+      return runMutation(() => repo.toggleCouponActive(couponId));
     },
     [repo, runMutation]
   );
 
   const deleteCoupon = useCallback(
     async (couponId: string) => {
-      await runMutation(() => repo.deleteCoupon(couponId));
+      return runMutation(() => repo.deleteCoupon(couponId));
     },
     [repo, runMutation]
   );
 
   const upsertClient = useCallback(
     async (input: UpsertClientInput) => {
-      await runMutation(() => repo.upsertClient(input));
+      return runMutation(() => repo.upsertClient(input));
     },
     [repo, runMutation]
   );
 
   const deleteClient = useCallback(
     async (clientId: string) => {
-      await runMutation(() => repo.deleteClient(clientId));
+      return runMutation(() => repo.deleteClient(clientId));
     },
     [repo, runMutation]
   );
 
   const upsertBarber = useCallback(
     async (input: UpsertBarberInput) => {
-      await runMutation(() => repo.upsertBarber(input));
+      return runMutation(() => repo.upsertBarber(input));
     },
     [repo, runMutation]
   );
 
   const updateBarberStatus = useCallback(
     async (barberId: string, status: BarberShiftStatus) => {
-      await runMutation(() => repo.updateBarberStatus(barberId, status));
+      return runMutation(() => repo.updateBarberStatus(barberId, status));
     },
     [repo, runMutation]
   );
 
   const deleteBarber = useCallback(
     async (barberId: string) => {
-      await runMutation(() => repo.deleteBarber(barberId));
+      return runMutation(() => repo.deleteBarber(barberId));
     },
     [repo, runMutation]
   );
 
   const toggleTimeSlotLock = useCallback(
     async (time: string) => {
-      await runMutation(() => repo.toggleTimeSlotLock(time));
+      return runMutation(() => repo.toggleTimeSlotLock(time));
     },
     [repo, runMutation]
   );
 
   const updateTransactionStatus = useCallback(
     async (transactionId: string, status: TransactionStatus) => {
-      await runMutation(() =>
+      return runMutation(() =>
         repo.updateTransactionStatus(transactionId, status)
       );
     },
@@ -345,7 +363,7 @@ export function NextCutStoreProvider({
 
   const deleteTransaction = useCallback(
     async (transactionId: string) => {
-      await runMutation(() => repo.deleteTransaction(transactionId));
+      return runMutation(() => repo.deleteTransaction(transactionId));
     },
     [repo, runMutation]
   );
@@ -381,38 +399,38 @@ export function NextCutStoreProvider({
       text: string,
       sender: 'user' | 'shop' = 'user'
     ) => {
-      await runMutation(() => repo.sendChatMessage(threadId, text, sender));
+      return runMutation(() => repo.sendChatMessage(threadId, text, sender));
     },
     [repo, runMutation]
   );
 
   const markThreadRead = useCallback(
     async (threadId: string) => {
-      await runMutation(() => repo.markThreadRead(threadId));
+      return runMutation(() => repo.markThreadRead(threadId));
     },
     [repo, runMutation]
   );
 
   const markAllNotificationsRead = useCallback(async () => {
-    await runMutation(() => repo.markAllNotificationsRead());
+    return runMutation(() => repo.markAllNotificationsRead());
   }, [repo, runMutation]);
 
   const clearNotifications = useCallback(async () => {
-    await runMutation(() => repo.clearNotifications());
+    return runMutation(() => repo.clearNotifications());
   }, [repo, runMutation]);
 
   const resetDemoState = useCallback(async () => {
     setActiveThreadId(null);
-    await runMutation(() => repo.resetState());
+    return runMutation(() => repo.resetState());
   }, [repo, runMutation]);
 
   const loadDemoData = useCallback(async () => {
-    await runMutation(() => repo.loadDemoSeed());
+    return runMutation(() => repo.loadDemoSeed());
   }, [repo, runMutation]);
 
   const importDatabaseState = useCallback(
     async (state: NextCutDatabaseState) => {
-      await runMutation(() => repo.saveState(state));
+      return runMutation(() => repo.saveState(state));
     },
     [repo, runMutation]
   );

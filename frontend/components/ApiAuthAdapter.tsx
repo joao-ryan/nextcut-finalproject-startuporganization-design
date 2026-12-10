@@ -82,6 +82,16 @@ export default function ApiAuthAdapter({
     })();
   }, [baseUrl]);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      window.localStorage.removeItem(TOKEN_KEY);
+      setProfile((p) => ({ ...p, authenticated: false }));
+      setServerError("Sua sess?o expirou. Fa?a login novamente.");
+    };
+    window.addEventListener("nextcut:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("nextcut:unauthorized", handleUnauthorized);
+  }, []);
+
   const saveSession = (data: SessionResponse): boolean => {
     const token = data.session?.access_token;
     if (!token) {
