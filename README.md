@@ -223,9 +223,14 @@ npm run build       # compila
 ## ☁️ Deploy
 
 ### Backend — Render
-- Use o blueprint `backend/render.yaml` (ou o `backend/Dockerfile`).
-- Build: `npm install && npm run build` · Start: `npm run start` · Health: `/api/v1/health`.
+- Opção mais simples: **Web Service** (repo monorepo).
+  - **Root Directory:** `backend`
+  - **Build Command:** `npm install --include=dev && npm run build`
+  - **Start Command:** `npm run start`
+  - **Health Check Path:** `/api/v1/health`
+- Alternativa: **Blueprint** com `backend/render.yaml` (ou Docker com `backend/Dockerfile`).
 - Env vars: `NODE_ENV=production`, `API_PREFIX=/api/v1`, `CORS_ORIGIN=https://SEU-FRONT.vercel.app`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
+- > Se o build falhar com `Cannot find type definition file for 'node'`, confirme que o Build Command inclui `--include=dev` (o Render pode omitir devDependencies quando `NODE_ENV=production`).
 
 ### Frontend — Vercel
 - Root: `frontend/`.

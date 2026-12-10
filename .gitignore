@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ﻿# OS / deps
 .DS_Store
 Thumbs.db
@@ -38,3 +39,12 @@ coverage/
 # Temp
 *.tmp
 *.swp
+=======
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+>>>>>>> 3cfc8ffb8c357fae2116886e17d25e24fa8bd4f7

@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "format": "prettier --check ."
+    "format": "prettier --check .",
+    "render-build": "npm install --include=dev && npm run build"
   },
   "dependencies": {
     "@supabase/server": "^1.10.0",
